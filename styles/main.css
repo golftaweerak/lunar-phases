@@ -1387,24 +1387,16 @@ dialog.guide-dialog::backdrop {
   }
 }
 
-/* Narrow Mobile (< 768px): labeled menu button, hide +/- zoom, crisp 42px single-row dock */
+/* Narrow Mobile (< 768px): uniform circular menu button, hide +/- zoom, crisp 42px single-row dock */
 @media (max-width: 767px) {
-  #ggSidebarToggleBtn {
-    min-height: 36px;
-    padding: 0 0.62rem;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.34rem;
-  }
-
-  .lp-menu-label {
-    display: inline !important;
-    font-size: 0.78rem;
-  }
-
   .brand-title {
     max-width: 44vw;
     font-size: 0.9rem;
+  }
+
+  .lp-first-tip {
+    bottom: calc(var(--lp-dock-bottom) + 106px);
+    max-width: calc(100vw - 24px);
   }
 
   .lp-zoom-btn {
@@ -1471,6 +1463,21 @@ dialog.guide-dialog::backdrop {
 
   .lp-chart-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Extra-narrow Mobile (<= 540px): hide duplicate summary text so top pill fits cleanly centered */
+@media (max-width: 540px) {
+  #lpHudSummary,
+  .lp-hud-sep {
+    display: none !important;
+  }
+}
+
+/* Mobile Landscape Ergonomics (<= 540px height): shrink dock bottom clearance */
+@media (max-height: 540px) and (min-width: 560px) {
+  :root {
+    --lp-dock-bottom: 8px;
   }
 }
 

@@ -151,14 +151,18 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
   } catch {
     if (tipEl) tipEl.hidden = false;
   }
-  tipCloseBtn?.addEventListener('click', () => {
-    if (tipEl) tipEl.hidden = true;
+  const dismissFirstTimeTip = () => {
+    if (!tipEl || tipEl.hidden) return;
+    tipEl.hidden = true;
     try {
       localStorage.setItem(TIP_STORAGE_KEY, '1');
     } catch {
       // ignore storage errors
     }
     invalidateLayoutCache();
+  };
+  tipCloseBtn?.addEventListener('click', () => {
+    dismissFirstTimeTip();
     drawCurrent();
   });
 
@@ -317,6 +321,7 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
 
   function setInsetExpanded(next) {
     state.insetExpanded = Boolean(next);
+    if (state.insetExpanded) dismissFirstTimeTip();
     document.body.classList.toggle('lp-split-active', state.insetExpanded);
     invalidateLayoutCache();
     drawCurrent();
@@ -835,7 +840,7 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     }
     const isDark = document.documentElement.classList.contains('dark')
       || document.documentElement.getAttribute('data-color-mode') === 'dark';
-    const isLandscapeShort = window.innerHeight <= 520 && window.innerWidth > window.innerHeight;
+    const isLandscapeShort = window.innerHeight <= 540 && window.innerWidth >= 560;
     const isEmbed = document.documentElement.classList.contains('gg-embed-mode');
     const overlays = document.querySelector('.lp-stage-overlays');
     const topSafe = overlays
@@ -994,6 +999,7 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
       movedDist += Math.hypot(dx, dy);
       lastX = e.clientX;
       lastY = e.clientY;
+      if (movedDist >= 6) dismissFirstTimeTip();
 
       if (draggingInset) {
         if (movedDist >= 10) {

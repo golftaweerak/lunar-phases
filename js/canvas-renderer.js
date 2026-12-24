@@ -1383,7 +1383,7 @@ export function computeExpandedPanelLayout(rect, isHorizonMode = false) {
 
   if (useTwoCol) {
     const headerH = 34;
-    const btn = { x: x + w - 74, y: y + 5, w: 64, h: 24 };
+    const btn = { x: x + w - 64, y: y + 5, w: 52, h: 24 };
     const bodyTop = y + headerH + 4;
     const bodyBottom = y + h - 8;
     const bodyH = Math.max(68, bodyBottom - bodyTop);
@@ -1433,29 +1433,36 @@ export function computeExpandedPanelLayout(rect, isHorizonMode = false) {
     };
   }
 
-  const headerH = 44;
-  const btn = { x: x + w - 88, y: y + 10, w: 74, h: 28 };
-  const infoAreaH = Math.min(134, Math.max(106, h * 0.26));
-  const availH = Math.max(90, h - headerH - infoAreaH - 8);
-  const maxRByH = (availH - 36) / (2 * 1.12);
-  const maxRByW = (w - 86) / (2 * 1.12);
-  const baseDiscR = clamp(Math.min(maxRByH, maxRByW), 40, 156);
-  const ringR = baseDiscR * 1.12 + 8;
-  const moonCx = x + w / 2;
-  const moonCy = y + headerH + availH * 0.50;
-  const moonBox = {
-    left: moonCx - ringR - 14,
-    right: moonCx + ringR + 14,
-    top: moonCy - ringR - 12,
-    bottom: moonCy + ringR + 12
-  };
-  const baseInfoY = y + h - infoAreaH + 8;
-  const lineYs = [baseInfoY + 14, baseInfoY + 42, baseInfoY + 68, baseInfoY + 90, baseInfoY + 108];
+  const headerH = 40;
+  const btn = { x: x + w - 68, y: y + 7, w: 56, h: 26 };
+  const bottomPad = 14;
+  const line4Y = y + h - bottomPad - 6;
+  const line3Y = line4Y - 19;
+  const line2Y = line3Y - 20;
+  const line1Y = line2Y - 22;
+  const line0Y = line1Y - 25;
+  const lineYs = [line0Y, line1Y, line2Y, line3Y, line4Y];
+  const infoTop = line0Y - 10;
+  const infoAreaH = y + h - infoTop;
   const infoBox = {
     left: x + 14,
     right: x + w - 14,
-    top: baseInfoY,
-    bottom: Math.min(y + h - 6, baseInfoY + 116)
+    top: infoTop,
+    bottom: y + h - bottomPad
+  };
+  const availTop = y + headerH + 6;
+  const availH = Math.max(80, infoTop - availTop);
+  const maxRByH = (availH - 36) / (2 * 1.12);
+  const maxRByW = (w - 86) / (2 * 1.12);
+  const baseDiscR = clamp(Math.min(maxRByH, maxRByW), 36, 156);
+  const ringR = baseDiscR * 1.12 + 4;
+  const moonCx = x + w / 2;
+  const moonCy = availTop + availH * 0.50;
+  const moonBox = {
+    left: moonCx - ringR - 14,
+    right: moonCx + ringR + 14,
+    top: moonCy - ringR - 10,
+    bottom: moonCy + ringR + 10
   };
   return {
     layout: 'vertical',
@@ -1512,7 +1519,7 @@ export function drawMoonExpandedPanel(ctx, rect, solved, isDark, isHorizonMode =
   ctx.textAlign = 'center';
   ctx.font = `600 ${isTwoCol ? 10.5 : 11.5}px Sarabun, sans-serif`;
   ctx.fillStyle = isDark ? '#bae6fd' : '#0369a1';
-  ctx.fillText(isTwoCol ? 'ย่อ' : 'ย่อ (M)', btnX + btnW / 2, btnY + btnH / 2 + 0.5);
+  ctx.fillText('ย่อ', btnX + btnW / 2, btnY + btnH / 2 + 0.5);
 
   lastInsetHitBoxes = {
     mode: 'expanded',

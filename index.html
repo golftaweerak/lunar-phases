@@ -18,22 +18,22 @@
     rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css"
     integrity="sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG" crossorigin="anonymous">
-  <link rel="stylesheet" href="./share/aurora-shell.css?v=7">
-  <link rel="stylesheet" href="./styles/main.css?v=10">
+  <link rel="stylesheet" href="./share/aurora-shell.css?v=8">
+  <link rel="stylesheet" href="./styles/main.css?v=11">
 </head>
 
 <body class="lp-immersive-tab">
   <header class="app-header gg-topbar">
     <div class="gg-topbar-left">
       <button type="button" id="ggSidebarToggleBtn" class="gg-menu-pill" aria-expanded="true"
-        aria-controls="controlPanel" title="ซ่อน/แสดงแผงพารามิเตอร์ด้านซ้าย">
+        aria-controls="controlPanel" aria-label="ตั้งค่า" title="ตั้งค่า">
         <svg class="gg-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <line x1="4" y1="6" x2="20" y2="6"></line>
           <line x1="4" y1="12" x2="20" y2="12"></line>
           <line x1="4" y1="18" x2="20" y2="18"></line>
         </svg>
-        <span class="lp-menu-label">ตั้งค่า</span>
+        <span class="lp-menu-label gg-sr-only">ตั้งค่า</span>
       </button>
 
       <a href="./" class="gg-brand-title gg-brand-link">
@@ -292,7 +292,7 @@
               <button type="button" class="lp-chip is-active" data-sky-chip="skyGrid" aria-pressed="true">เส้นกริดท้องฟ้า</button>
               <button type="button" class="lp-chip is-active" data-sky-chip="celestialPole" aria-pressed="true">แกนขั้วฟ้า</button>
             </div>
-            <span class="lp-chip-sep" aria-hidden="true"></span>
+            <span class="lp-chip-sep lp-hud-sep" aria-hidden="true"></span>
             <div class="lp-hud-pill" id="lpHudPill">
               <span class="lp-hud-text" id="lpHudSummary">กำลังคำนวณ...</span>
               <span class="lp-eclipse-badge" id="lpEclipseBadge" hidden></span>
@@ -521,7 +521,7 @@
     crossorigin="anonymous"></script>
   <script type="module">
     import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js';
-    import { initLunarPhasesApp } from './js/app.js?v=10';
+    import { initLunarPhasesApp } from './js/app.js?v=11';
     initLunarPhasesApp({ initAuroraSidebar, toggleColorMode });
   </script>
 </body>
