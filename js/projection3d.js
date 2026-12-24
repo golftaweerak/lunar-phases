@@ -11,7 +11,7 @@ export const CAMERA_PRESETS = {
   '3d': { id: '3d', label: 'มุม 3 มิติ', yawDeg: -26, pitchDeg: 28, zoom: 1.0 },
   side: { id: 'side', label: 'ด้านข้าง 5.1°', yawDeg: 0, pitchDeg: 0, zoom: 1.04 },
   north: { id: 'north', label: 'ขั้วเหนือ', yawDeg: 0, pitchDeg: 89, zoom: 1.05 },
-  horizon: { id: 'horizon', label: 'ท้องฟ้าผู้สังเกต', yawDeg: 180, pitchDeg: 22, zoom: 1.0 }
+  horizon: { id: 'horizon', label: 'ท้องฟ้าผู้สังเกต', yawDeg: -38, pitchDeg: 24, zoom: 1.0 }
 };
 
 function d2r(deg) {
@@ -79,6 +79,130 @@ export function drawPolyline3D(ctx, proj, pts, color, width = 2, { closed = fals
   if (closed) ctx.closePath();
   ctx.stroke();
   ctx.restore();
+}
+
+/**
+ * Draws a 3D polyline with Front (t.z >= centerDepth) and Back (t.z < centerDepth)
+ * visual depth cueing, matching SphericalAstronomy.
+ */
+export function drawDepthCuedCurve3D(ctx, proj, pts, centerDepth, frontOpts = {}, backOpts = {}) {
+  if (!pts || pts.length < 2) return;
+  const strokePass = (wantFront, opts) => {
+    const { color = 'rgba(148,163,184,0.35)', width = 1.2, dash = null } = opts;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (Array.isArray(dash) && dash.length > 0) ctx.setLineDash(dash);
+    ctx.beginPath();
+    let penDown = false;
+    for (let i = 0; i < pts.length; i += 1) {
+      const pt = pts[i];
+      const t = proj.transform(pt.x, pt.y, pt.z);
+      const isFront = t.z >= centerDepth;
+      if (isFront === wantFront) {
+        const p = proj.project(pt.x, pt.y, pt.z);
+        if (!penDown) {
+          ctx.moveTo(p.sx, p.sy);
+          penDown = true;
+        } else {
+          ctx.lineTo(p.sx, p.sy);
+        }
+      } else {
+        penDown = false;
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+  };
+  strokePass(false, backOpts);
+  strokePass(true, frontOpts);
+}
+
+/**
+ * Exact closed-form perspective hemisphere limb silhouette intersecting y_world = 0.
+ * Guarantees 0.00 px join gap between the upper dome arch and the front horizon ellipse
+ * for any yawDeg (0°..360°) and pitchDeg.
+ */
+export function computeHorizonDomeLimb(proj, domeR, yawDeg, pitchDeg, segs = 72) {
+  const f = proj.focal || 1100;
+  const R = domeR;
+  const zLimb = (R * R) / f;
+  const rLimb = R * Math.sqrt(Math.max(1e-6, 1 - (R * R) / (f * f)));
+
+  const pRad = d2r(pitchDeg);
+  const yRad = d2r(yawDeg);
+  const cp = Math.cos(pRad);
+  const sp = Math.sin(pRad);
+  const cy = Math.cos(yRad);
+  const sy = Math.sin(yRad);
+
+  const camToWorld = (x1, y2, z2) => {
+    const y = y2 * cp + z2 * sp;
+    const z1 = -y2 * sp + z2 * cp;
+    return {
+      x: x1 * cy - z1 * sy,
+      y,
+      z: x1 * sy + z1 * cy
+    };
+  };
+
+  const sinJoin = -(zLimb * Math.tan(pRad)) / rLimb;
+  if (sinJoin <= -0.9999) {
+    const fullHorizonPts = [];
+    for (let i = 0; i <= segs; i += 1) {
+      const phi = (i / segs) * Math.PI * 2;
+      const x1 = R * Math.cos(phi);
+      const z1 = R * Math.sin(phi);
+      const world = { x: x1 * cy - z1 * sy, y: 0, z: x1 * sy + z1 * cy };
+      fullHorizonPts.push({ world, screen: proj.project(world.x, 0, world.z) });
+    }
+    return {
+      hasUpperArch: false,
+      upperArchPts: [],
+      frontHorizonPts: fullHorizonPts,
+      leftJoinWorld: null,
+      rightJoinWorld: null,
+      leftJoinScreen: null,
+      rightJoinScreen: null
+    };
+  }
+
+  const sinClamped = Math.max(-0.9999, Math.min(0.9999, sinJoin));
+  const alphaR = Math.asin(sinClamped);
+  const alphaL = Math.PI - alphaR;
+
+  const upperArchPts = [];
+  for (let i = 0; i <= segs; i += 1) {
+    const alpha = alphaL + (i / segs) * (alphaR - alphaL);
+    const world = camToWorld(rLimb * Math.cos(alpha), rLimb * Math.sin(alpha), zLimb);
+    upperArchPts.push({ world, screen: proj.project(world.x, world.y, world.z) });
+  }
+
+  const x1R = rLimb * Math.cos(alphaR);
+  const z1R = -rLimb * Math.sin(alphaR) * sp + zLimb * cp;
+  const phiR = Math.atan2(z1R, x1R);
+  const phiL = Math.PI - phiR;
+
+  const frontHorizonPts = [];
+  for (let i = 0; i <= segs; i += 1) {
+    const phi = phiR + (i / segs) * (phiL - phiR);
+    const x1 = R * Math.cos(phi);
+    const z1 = R * Math.sin(phi);
+    const world = { x: x1 * cy - z1 * sy, y: 0, z: x1 * sy + z1 * cy };
+    frontHorizonPts.push({ world, screen: proj.project(world.x, 0, world.z) });
+  }
+
+  return {
+    hasUpperArch: true,
+    upperArchPts,
+    frontHorizonPts,
+    leftJoinWorld: upperArchPts[0].world,
+    rightJoinWorld: upperArchPts[segs].world,
+    leftJoinScreen: upperArchPts[0].screen,
+    rightJoinScreen: upperArchPts[segs].screen
+  };
 }
 
 export function drawPolygon3D(ctx, proj, pts, fill, stroke = null, width = 1.2) {

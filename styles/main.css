@@ -101,9 +101,14 @@ header.app-header.gg-topbar {
   white-space: nowrap;
 }
 
-.gg-main-tabs {
+.gg-main-tabs,
+nav.main-tabs.gg-main-tabs {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  width: fit-content;
+  max-width: 100%;
+  flex: 0 0 auto;
   gap: 0.28rem;
   padding: 0.24rem;
   border-radius: 9999px;
@@ -1204,12 +1209,13 @@ dialog.guide-dialog::backdrop {
   border-top: 1px solid var(--lp-panel-border);
 }
 
-/* Toast */
+/* Toast (positioned at top below unified toolbar so bottom controls & 1:1 ruler stay clear) */
 .app-toast {
   position: fixed;
   left: 50%;
-  bottom: 84px;
-  transform: translateX(-50%) translateY(16px);
+  top: calc(var(--gg-header-height) + 104px);
+  bottom: auto;
+  transform: translateX(-50%) translateY(-10px);
   opacity: 0;
   pointer-events: none;
   z-index: 120;

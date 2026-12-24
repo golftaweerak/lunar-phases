@@ -43,7 +43,7 @@ import {
   computeTrueScaleGeometry,
   LUNAR_DAY_HOURS
 } from '../js/lunar-engine.js';
-import { CAMERA_PRESETS, resolveLabelCollisions } from '../js/projection3d.js';
+import { CAMERA_PRESETS, resolveLabelCollisions, createProjector, computeHorizonDomeLimb } from '../js/projection3d.js';
 import { plainFallbackFromTex, tokenizeCanvasMath } from '../js/math-render.js';
 import { getNodeChartFooterLayout } from '../js/charts.js';
 import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from '../js/missions.js';
@@ -389,14 +389,62 @@ test('index.html enforces astronomy category, hidden nightVisionBtn, and require
   }
 });
 
-test('sw.js sets CACHE_NAME lunar-phases-v7, precaches moon-texture.jpg, ignores search, and caches KaTeX 0.19.1', () => {
+test('sw.js sets CACHE_NAME lunar-phases-v8, precaches moon-texture.jpg, ignores search, and caches KaTeX 0.19.1', () => {
   const sw = readText('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'lunar-phases-v7'"));
+  assert.ok(sw.includes("CACHE_NAME = 'lunar-phases-v8'"));
   assert.ok(sw.includes("'./assets/moon-texture.jpg'"));
   assert.ok(sw.includes('{ ignoreSearch: true }'));
   assert.ok(sw.includes('katex@0.19.1'));
   assert.ok(sw.includes('katex.min.css'));
   assert.ok(sw.includes('katex.min.js'));
+});
+
+test('v8: computeHorizonDomeLimb joins upper dome arch to horizon ellipse with 0.00 px gap across yaw/pitch', () => {
+  const domeR = 220;
+  for (const yawDeg of [0, -38, 45, 135, 180, 270]) {
+    for (const pitchDeg of [8, 24, 45, 65]) {
+      const proj = createProjector({ yawDeg, pitchDeg, focal: 1100, scale: 1, cx: 500, cy: 400 });
+      const limb = computeHorizonDomeLimb(proj, domeR, yawDeg, pitchDeg, 72);
+      assert.equal(limb.hasUpperArch, true, `Expected upper arch at yaw=${yawDeg}, pitch=${pitchDeg}`);
+      assert.ok(Math.abs(limb.leftJoinWorld.y) < 1e-6);
+      assert.ok(Math.abs(limb.rightJoinWorld.y) < 1e-6);
+      assert.ok(Math.abs(Math.hypot(limb.leftJoinWorld.x, limb.leftJoinWorld.z) - domeR) < 1e-6);
+      assert.ok(Math.abs(Math.hypot(limb.rightJoinWorld.x, limb.rightJoinWorld.z) - domeR) < 1e-6);
+
+      const archLeft = limb.upperArchPts[0].screen;
+      const archRight = limb.upperArchPts[limb.upperArchPts.length - 1].screen;
+      const horRight = limb.frontHorizonPts[0].screen;
+      const horLeft = limb.frontHorizonPts[limb.frontHorizonPts.length - 1].screen;
+      const gapL = Math.hypot(archLeft.sx - horLeft.sx, archLeft.sy - horLeft.sy);
+      const gapR = Math.hypot(archRight.sx - horRight.sx, archRight.sy - horRight.sy);
+      assert.ok(gapL < 1e-6 && gapR < 1e-6, `Join gap at yaw=${yawDeg}, pitch=${pitchDeg}: L=${gapL}, R=${gapR}`);
+    }
+  }
+});
+
+test('v8: CAMERA_PRESETS.horizon uses yawDeg -38 and pitchDeg 24 with SphericalAstronomy-grade dome & UI polish', () => {
+  assert.equal(CAMERA_PRESETS.horizon.yawDeg, -38);
+  assert.equal(CAMERA_PRESETS.horizon.pitchDeg, 24);
+
+  const renSrc = readText('js/canvas-renderer.js');
+  assert.ok(renSrc.includes('computeHorizonDomeLimb'));
+  assert.ok(renSrc.includes('drawDepthCuedCurve3D'));
+  assert.ok(renSrc.includes('for (const altDeg of [30, 60])'));
+  assert.ok(renSrc.includes("'NCP' : 'SCP'"));
+  assert.ok(renSrc.includes('จุดขึ้น'));
+  assert.ok(renSrc.includes('จุดตก'));
+  assert.ok(renSrc.includes('Az ${mAz.toFixed(0)}°'));
+  assert.ok(renSrc.includes('Alt ${mAlt.toFixed(0)}°'));
+  assert.ok(renSrc.includes('ใต้ขอบฟ้า (Alt'));
+
+  const css = readText('styles/main.css');
+  assert.ok(css.includes('width: fit-content;'));
+  const toastMatch = css.match(/\.app-toast\s*\{([^}]*)\}/);
+  assert.ok(toastMatch && toastMatch[1].includes('top:') && !toastMatch[1].includes('bottom: 84px'));
+
+  const html = readText('index.html');
+  assert.ok(html.includes('./styles/main.css?v=8'));
+  assert.ok(html.includes('./js/app.js?v=8'));
 });
 
 test('v7: computeTidalEllipsoidAxes yields Prolate Spheroid at Spring/King and Triaxial at Neap', () => {
@@ -461,8 +509,8 @@ test('v7: Classroom split-screen (insetExpanded), trueScale UI, and Chart 2 foot
   const html = readText('index.html');
   assert.ok(html.includes('id="lpTrueScaleChip"'));
   assert.ok(html.includes('id="chkLayerTrueScale"'));
-  assert.ok(html.includes('./styles/main.css?v=7'));
-  assert.ok(html.includes('./js/app.js?v=7'));
+  assert.ok(html.includes('./styles/main.css?v=8'));
+  assert.ok(html.includes('./js/app.js?v=8'));
 
   const approxMeasure = (str, fs) => str.length * fs * 0.52;
   const wide = getNodeChartFooterLayout(480, approxMeasure);
@@ -543,8 +591,8 @@ test('v6: UI, CSS [hidden], math-render save/restore, and manual orbitShape guar
   assert.ok(html.includes('id="lpTimeModeBtn"'));
   assert.ok(html.includes('id="lpChecklistToggleBtn"'));
   assert.ok(html.includes('กราฟความสว่าง • โหนด • น้ำขึ้น-ลง'));
-  assert.ok(html.includes('./styles/main.css?v=7'));
-  assert.ok(html.includes('./js/app.js?v=7'));
+  assert.ok(html.includes('./styles/main.css?v=8'));
+  assert.ok(html.includes('./js/app.js?v=8'));
 
   assert.equal(getVisualEccentricity(null), 0);
   assert.equal(getVisualEccentricity('custom'), 0);

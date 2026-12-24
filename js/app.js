@@ -139,6 +139,8 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     } catch {
       // ignore storage errors
     }
+    invalidateLayoutCache();
+    drawCurrent();
   });
 
   // Theme button
@@ -802,11 +804,13 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     const overlays = document.querySelector('.lp-stage-overlays');
     const topSafe = overlays ? Math.max(86, overlays.getBoundingClientRect().height + 10) : 98;
     const bottomSafe = isDesktop ? 82 : 144;
+    const tipElNow = document.getElementById('lpFirstTimeTip');
+    const tipVisible = Boolean(tipElNow && !tipElNow.hidden);
     cachedMetrics = {
       width,
       height,
       dpr,
-      layoutOpts: { leftOffset, topSafe, bottomSafe, isDark, dpr }
+      layoutOpts: { leftOffset, topSafe, bottomSafe, isDark, dpr, tipVisible }
     };
     return cachedMetrics;
   }
