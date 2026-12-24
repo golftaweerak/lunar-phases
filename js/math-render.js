@@ -216,6 +216,7 @@ export function measureMathTokens(ctx, tokens, basePx = 11, baseWeight = '600', 
 }
 
 export function drawMathTokens(ctx, tokens, cx, cy, color, basePx = 11, baseWeight = '600', baseFamily = 'Sarabun, sans-serif') {
+  ctx.save();
   const totalW = measureMathTokens(ctx, tokens, basePx, baseWeight, baseFamily);
   let x = cx - totalW / 2;
   ctx.fillStyle = color;
@@ -227,4 +228,5 @@ export function drawMathTokens(ctx, tokens, cx, cy, color, basePx = 11, baseWeig
     ctx.fillText(tok.value, x, cy + dy);
     x += ctx.measureText(tok.value).width;
   }
+  ctx.restore();
 }

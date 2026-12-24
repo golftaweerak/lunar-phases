@@ -21,11 +21,13 @@ import {
   wrap180,
   computeDiurnalArcPoints,
   computeTerminatorPoints,
+  computeShadowMaskPoints,
+  computeIllumination,
   computeOrbitMoonPos3D,
   computeOrbitPoint3D,
   getVisualEccentricity,
   computeTidalFlagVector,
-  computeMoonUmbraVisualLength,
+  computeMoonShadowConeAtPhase,
   computeEarthUmbraVisualLength,
   computeTidalBulgeRadius
 } from './lunar-engine.js';
@@ -60,6 +62,30 @@ const STARS = (() => {
   }
   return arr;
 })();
+
+// Cached NASA LRO Near-Side Moon photograph (Node-safe lazy preloader)
+let moonTexImg = null;
+let moonTexReady = false;
+let onMoonTexLoadedCb = null;
+
+export function setMoonTextureLoadCallback(cb) {
+  onMoonTexLoadedCb = typeof cb === 'function' ? cb : null;
+}
+
+function ensureMoonTexture() {
+  if (moonTexReady && moonTexImg) return moonTexImg;
+  if (!moonTexImg && typeof Image !== 'undefined') {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      moonTexReady = true;
+      onMoonTexLoadedCb?.();
+    };
+    img.src = './assets/moon-texture.jpg';
+    moonTexImg = img;
+  }
+  return moonTexReady ? moonTexImg : null;
+}
 
 // Natural irregular Maria polygons distributed across the full near-side disc
 const MARIA_POLYGONS = [
@@ -359,85 +385,166 @@ export function drawMoonDiscPhase(ctx, cx, cy, radius, elongationDeg, {
   ctx.save();
   ctx.clip();
 
-  // Dark side with subtle Earthshine (stronger during thin crescent phases)
-  const earthshineAmt = psi < 70 || psi > 290 ? 0.18 : 0.06;
-  ctx.fillStyle = isDark ? '#0e1626' : '#1f2c42';
-  ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
-  if (earthshineAmt > 0.06) {
-    ctx.fillStyle = `rgba(125, 211, 252, ${earthshineAmt})`;
+  const texImg = showTexture ? ensureMoonTexture() : null;
+
+  if (texImg) {
+    // 1. Real NASA LRO Near-Side orthographic albedo photo
+    ctx.drawImage(texImg, -radius, -radius, radius * 2, radius * 2);
+
+    // 2. Subtle spherical limb darkening for 3D depth
+    const limbGrad = ctx.createRadialGradient(0, 0, radius * 0.68, 0, 0, radius);
+    limbGrad.addColorStop(0, 'rgba(8, 15, 30, 0)');
+    limbGrad.addColorStop(1, 'rgba(6, 12, 24, 0.28)');
+    ctx.fillStyle = limbGrad;
     ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
-  }
 
-  // Exact spherical half-ellipse lit phase polygon
-  const term = computeTerminatorPoints(psi, radius, 64);
-  if (term.mode === 'full') {
-    const fg = ctx.createRadialGradient(-radius * 0.14, -radius * 0.16, radius * 0.08, 0, 0, radius * 1.1);
-    fg.addColorStop(0, '#f8fafc');
-    fg.addColorStop(0.7, '#dce6f2');
-    fg.addColorStop(1, '#b6c5d8');
-    ctx.fillStyle = fg;
-    ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
-  } else if (term.mode === 'phase' && term.points.length >= 3) {
-    ctx.beginPath();
-    term.points.forEach((pt, idx) => {
-      if (idx === 0) ctx.moveTo(pt.x, pt.y);
-      else ctx.lineTo(pt.x, pt.y);
-    });
-    ctx.closePath();
+    // 3. Lunar Eclipse tint (multiply copper-red over real NASA maria!)
+    if (eclipse && eclipse.isLunar) {
+      if (eclipse.kind === 'lunar-total') {
+        ctx.save();
+        ctx.globalCompositeOperation = 'multiply';
+        const redGrad = ctx.createRadialGradient(-radius * 0.16, radius * 0.12, radius * 0.1, 0, 0, radius * 1.15);
+        redGrad.addColorStop(0, '#ea580c');
+        redGrad.addColorStop(0.62, '#9a3412');
+        redGrad.addColorStop(1, '#5c1d0c');
+        ctx.fillStyle = redGrad;
+        ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+        ctx.restore();
+        ctx.fillStyle = 'rgba(154, 52, 18, 0.28)';
+        ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+      } else if (eclipse.kind === 'lunar-partial') {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(-radius * 0.54, radius * 0.14, radius * 0.90, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.globalCompositeOperation = 'multiply';
+        ctx.fillStyle = '#7c2d12';
+        ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+        ctx.restore();
+        ctx.beginPath();
+        ctx.arc(-radius * 0.54, radius * 0.14, radius * 0.90, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(67, 20, 7, 0.42)';
+        ctx.fill();
+      } else if (eclipse.kind === 'lunar-penumbral') {
+        ctx.fillStyle = 'rgba(51, 65, 85, 0.28)';
+        ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+      }
+    }
 
-    const gradDir = term.litSide === 'right' ? 1 : -1;
-    const lg = ctx.createLinearGradient(gradDir * radius, 0, -gradDir * radius * 0.65, 0);
-    lg.addColorStop(0, '#f8fafc');
-    lg.addColorStop(0.6, '#e2e8f0');
-    lg.addColorStop(1, '#c5d2e2');
-    ctx.fillStyle = lg;
-    ctx.fill();
-  }
-
-  // Natural distributed Maria polygons & craters (clipped inside disc)
-  if (showTexture) {
-    for (const poly of MARIA_POLYGONS) {
+    // 4. Translucent Shadow Mask Polygon over dark hemisphere (revealing faint Earthshine craters)
+    const shadow = computeShadowMaskPoints(psi, radius, 64);
+    const k = computeIllumination(psi);
+    if (shadow.mode === 'full-dark') {
+      ctx.fillStyle = 'rgba(12, 20, 38, 0.86)';
+      ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+    } else if (shadow.mode === 'shadow' && shadow.points.length >= 3) {
+      const shadowAlpha = k < 0.25 ? 0.83 : 0.91;
       ctx.beginPath();
-      poly.forEach((pt, i) => {
-        const px = pt[0] * radius;
-        const py = pt[1] * radius;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
+      shadow.points.forEach((pt, idx) => {
+        if (idx === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
       });
       ctx.closePath();
-      ctx.fillStyle = 'rgba(51, 65, 85, 0.24)';
+      ctx.fillStyle = `rgba(7, 12, 24, ${shadowAlpha})`;
+      ctx.fill();
+
+      // Soft 2-3px photographic terminator feather along the inner ellipse arc
+      const termStartIdx = Math.floor(shadow.points.length / 2);
+      ctx.save();
+      ctx.beginPath();
+      for (let i = termStartIdx; i < shadow.points.length; i += 1) {
+        const pt = shadow.points[i];
+        if (i === termStartIdx) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(7, 12, 24, 0.34)';
+      ctx.lineWidth = Math.max(2.4, radius * 0.08);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(7, 12, 24, 0.45)';
+      ctx.lineWidth = Math.max(1.4, radius * 0.04);
+      ctx.stroke();
+      ctx.restore();
+    }
+  } else {
+    // Fallback procedural Moon disc (Node tests / before photo finishes loading)
+    const earthshineAmt = psi < 70 || psi > 290 ? 0.18 : 0.06;
+    ctx.fillStyle = isDark ? '#0e1626' : '#1f2c42';
+    ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+    if (earthshineAmt > 0.06) {
+      ctx.fillStyle = `rgba(125, 211, 252, ${earthshineAmt})`;
+      ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+    }
+
+    const term = computeTerminatorPoints(psi, radius, 64);
+    if (term.mode === 'full') {
+      const fg = ctx.createRadialGradient(-radius * 0.14, -radius * 0.16, radius * 0.08, 0, 0, radius * 1.1);
+      fg.addColorStop(0, '#f8fafc');
+      fg.addColorStop(0.7, '#dce6f2');
+      fg.addColorStop(1, '#b6c5d8');
+      ctx.fillStyle = fg;
+      ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+    } else if (term.mode === 'phase' && term.points.length >= 3) {
+      ctx.beginPath();
+      term.points.forEach((pt, idx) => {
+        if (idx === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      });
+      ctx.closePath();
+
+      const gradDir = term.litSide === 'right' ? 1 : -1;
+      const lg = ctx.createLinearGradient(gradDir * radius, 0, -gradDir * radius * 0.65, 0);
+      lg.addColorStop(0, '#f8fafc');
+      lg.addColorStop(0.6, '#e2e8f0');
+      lg.addColorStop(1, '#c5d2e2');
+      ctx.fillStyle = lg;
       ctx.fill();
     }
-    for (const c of CRATERS) {
-      ctx.beginPath();
-      ctx.arc(c.x * radius, c.y * radius, c.r * radius, 0, Math.PI * 2);
-      if (c.ray) {
-        ctx.fillStyle = 'rgba(248, 250, 252, 0.32)';
+
+    if (showTexture) {
+      for (const poly of MARIA_POLYGONS) {
+        ctx.beginPath();
+        poly.forEach((pt, i) => {
+          const px = pt[0] * radius;
+          const py = pt[1] * radius;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(51, 65, 85, 0.24)';
         ctx.fill();
       }
-      ctx.strokeStyle = 'rgba(100, 116, 139, 0.28)';
-      ctx.lineWidth = Math.max(0.6, radius * 0.022);
-      ctx.stroke();
+      for (const c of CRATERS) {
+        ctx.beginPath();
+        ctx.arc(c.x * radius, c.y * radius, c.r * radius, 0, Math.PI * 2);
+        if (c.ray) {
+          ctx.fillStyle = 'rgba(248, 250, 252, 0.32)';
+          ctx.fill();
+        }
+        ctx.strokeStyle = 'rgba(100, 116, 139, 0.28)';
+        ctx.lineWidth = Math.max(0.6, radius * 0.022);
+        ctx.stroke();
+      }
     }
-  }
 
-  // Lunar eclipse shadow overlays
-  if (eclipse && eclipse.isLunar) {
-    if (eclipse.kind === 'lunar-total') {
-      const redGrad = ctx.createRadialGradient(-radius * 0.16, radius * 0.12, radius * 0.1, 0, 0, radius * 1.18);
-      redGrad.addColorStop(0, 'rgba(194, 65, 12, 0.72)');
-      redGrad.addColorStop(0.6, 'rgba(154, 52, 18, 0.80)');
-      redGrad.addColorStop(1, 'rgba(67, 20, 7, 0.88)');
-      ctx.fillStyle = redGrad;
-      ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
-    } else if (eclipse.kind === 'lunar-partial') {
-      ctx.beginPath();
-      ctx.arc(-radius * 0.56, radius * 0.14, radius * 0.90, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(124, 45, 18, 0.76)';
-      ctx.fill();
-    } else if (eclipse.kind === 'lunar-penumbral') {
-      ctx.fillStyle = 'rgba(51, 65, 85, 0.30)';
-      ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+    if (eclipse && eclipse.isLunar) {
+      if (eclipse.kind === 'lunar-total') {
+        const redGrad = ctx.createRadialGradient(-radius * 0.16, radius * 0.12, radius * 0.1, 0, 0, radius * 1.18);
+        redGrad.addColorStop(0, 'rgba(194, 65, 12, 0.72)');
+        redGrad.addColorStop(0.6, 'rgba(154, 52, 18, 0.80)');
+        redGrad.addColorStop(1, 'rgba(67, 20, 7, 0.88)');
+        ctx.fillStyle = redGrad;
+        ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+      } else if (eclipse.kind === 'lunar-partial') {
+        ctx.beginPath();
+        ctx.arc(-radius * 0.56, radius * 0.14, radius * 0.90, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(124, 45, 18, 0.76)';
+        ctx.fill();
+      } else if (eclipse.kind === 'lunar-penumbral') {
+        ctx.fillStyle = 'rgba(51, 65, 85, 0.30)';
+        ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+      }
     }
   }
 
@@ -562,16 +669,18 @@ function drawSunRaysAndShadows(ctx, proj, width, height, moonPos, earthR, moonR,
     drawPolyline3D(ctx, proj, umbPts, isDark ? 'rgba(248, 113, 113, 0.78)' : 'rgba(220, 38, 38, 0.70)', 1.6, { closed: true, dash: [4, 3] });
   }
 
-  // Bounded Moon Penumbra & Umbra shadow cones (Perigee reaches Earth, Apogee ends short; gradient + side-only stroke!)
-  const { umbraLen, penumbraLen, reachesEarthSurface } = computeMoonUmbraVisualLength(solved.distanceKm, orbitR, earthR);
-  const moonNearSunSide = moonPos.x >= 0;
-  const effUmbraLen = moonNearSunSide ? umbraLen : Math.min(umbraLen * 0.56, orbitR * 0.55);
-  const effPenumbraLen = moonNearSunSide ? penumbraLen : Math.min(penumbraLen * 0.58, orbitR * 0.62);
+  // Continuous Moon Penumbra & Umbra shadow cones across ALL 0°..360° (no jump at psi = 90°/270°!)
+  const { umbraLen, penumbraLen, reachesEarthSurface } = computeMoonShadowConeAtPhase(
+    solved.distanceKm,
+    solved.elongationDeg,
+    orbitR,
+    earthR
+  );
 
   drawConeFrustum3D(
     ctx, proj,
     moonPos, moonR * 1.02,
-    { x: moonPos.x - effPenumbraLen, y: moonPos.y, z: moonPos.z }, moonR * 2.0,
+    { x: moonPos.x - penumbraLen, y: moonPos.y, z: moonPos.z }, moonR * 2.0,
     {
       start: isDark ? 'rgba(15, 23, 42, 0.22)' : 'rgba(71, 85, 105, 0.12)',
       end: 'rgba(15, 23, 42, 0.0)'
@@ -582,7 +691,7 @@ function drawSunRaysAndShadows(ctx, proj, width, height, moonPos, earthR, moonR,
   drawConeFrustum3D(
     ctx, proj,
     moonPos, moonR * 0.96,
-    { x: moonPos.x - effUmbraLen, y: moonPos.y, z: moonPos.z }, 0,
+    { x: moonPos.x - umbraLen, y: moonPos.y, z: moonPos.z }, 0,
     {
       start: isDark ? 'rgba(2, 6, 18, 0.74)' : 'rgba(15, 23, 42, 0.36)',
       end: isDark ? 'rgba(2, 6, 18, 0.10)' : 'rgba(15, 23, 42, 0.04)'
@@ -592,8 +701,8 @@ function drawSunRaysAndShadows(ctx, proj, width, height, moonPos, earthR, moonR,
   );
 
   // Faint antumbra continuation when Apogee tip ends short of Earth near New Moon
-  if (moonNearSunSide && !reachesEarthSurface && Math.abs(moonPos.z) < orbitR * 0.35) {
-    const tipPt = { x: moonPos.x - effUmbraLen, y: moonPos.y, z: moonPos.z };
+  if (!reachesEarthSurface && moonPos.x > earthR && Math.abs(moonPos.z) < orbitR * 0.35) {
+    const tipPt = { x: moonPos.x - umbraLen, y: moonPos.y, z: moonPos.z };
     const earthPt = { x: earthR, y: moonPos.y, z: moonPos.z };
     if (tipPt.x > earthPt.x) {
       drawLine3D(ctx, proj, tipPt, earthPt, isDark ? 'rgba(251, 191, 36, 0.45)' : 'rgba(217, 119, 6, 0.45)', 1.2, [3, 3]);
@@ -601,7 +710,7 @@ function drawSunRaysAndShadows(ctx, proj, width, height, moonPos, earthR, moonR,
   }
 
   // Queue clamped Sun label
-  queueLabel3D(labelQueue, proj, { x: orbitR * 1.28, y: earthR * 2.25, z: 0 }, '☉ แสงอาทิตย์ขนาน', {
+  queueLabel3D(labelQueue, proj, { x: orbitR * 1.28, y: earthR * 2.25, z: 0 }, '☉ แสงอาทิตย์', {
     bg: isDark ? 'rgba(120, 53, 15, 0.88)' : 'rgba(254, 243, 199, 0.96)',
     border: isDark ? 'rgba(251, 191, 36, 0.65)' : 'rgba(217, 119, 6, 0.5)',
     color: isDark ? '#fef3c7' : '#78350f',
@@ -611,31 +720,178 @@ function drawSunRaysAndShadows(ctx, proj, width, height, moonPos, earthR, moonR,
 
 function drawTidalBulge3D(ctx, proj, earthR, solved, isDark) {
   const segs = 72;
+  const tideType = solved.tides?.tideType || 'moderate';
+  const isKing = tideType === 'king';
+  const isSpring = tideType === 'spring';
+  const isNeap = tideType === 'neap';
+
+  const radii = [];
   const pts = [];
+  const auraPts = [];
+  const midPts = [];
+  const pCenter = proj.project(0, 0, 0);
+  let maxScreenR = 0;
+
   for (let i = 0; i < segs; i += 1) {
     const theta = (i / segs) * Math.PI * 2;
     const rB = computeTidalBulgeRadius(theta, solved.elongationDeg, solved.distanceKm, earthR);
-    pts.push({ x: Math.cos(theta) * rB, y: 0, z: -Math.sin(theta) * rB });
+    const excess = Math.max(0, rB - earthR * 1.02);
+    const rAura = earthR * 1.02 + excess * 1.09 + earthR * 0.04;
+    const rMid = earthR * 1.02 + excess * 0.55;
+    radii.push(rB);
+    const wp = { x: Math.cos(theta) * rB, y: 0, z: -Math.sin(theta) * rB };
+    pts.push(wp);
+    auraPts.push({ x: Math.cos(theta) * rAura, y: 0, z: -Math.sin(theta) * rAura });
+    midPts.push({ x: Math.cos(theta) * rMid, y: 0, z: -Math.sin(theta) * rMid });
+    const sp = proj.project(wp.x, wp.y, wp.z);
+    const dScr = Math.hypot(sp.sx - pCenter.sx, sp.sy - pCenter.sy);
+    if (dScr > maxScreenR) maxScreenR = dScr;
   }
+
+  const earthScreenR = Math.max(10, earthR * pCenter.k);
+  const gradOuterR = Math.max(earthScreenR + 12, maxScreenR * 1.06);
+
+  const tracePoly = (arr) => {
+    ctx.beginPath();
+    arr.forEach((pt, i) => {
+      const p = proj.project(pt.x, pt.y, pt.z);
+      if (i === 0) ctx.moveTo(p.sx, p.sy);
+      else ctx.lineTo(p.sx, p.sy);
+    });
+    ctx.closePath();
+  };
+
   ctx.save();
-  ctx.beginPath();
-  pts.forEach((pt, i) => {
-    const p = proj.project(pt.x, pt.y, pt.z);
-    if (i === 0) ctx.moveTo(p.sx, p.sy);
-    else ctx.lineTo(p.sx, p.sy);
-  });
-  ctx.closePath();
-  ctx.fillStyle = isDark ? 'rgba(34, 211, 238, 0.24)' : 'rgba(6, 182, 212, 0.20)';
+
+  // Layer 1: Soft outer ocean aura fading smoothly to transparent
+  tracePoly(auraPts);
+  const auraGrad = ctx.createRadialGradient(pCenter.sx, pCenter.sy, earthScreenR * 0.9, pCenter.sx, pCenter.sy, gradOuterR * 1.12);
+  if (isKing) {
+    auraGrad.addColorStop(0, isDark ? 'rgba(56, 189, 248, 0.34)' : 'rgba(6, 182, 212, 0.24)');
+    auraGrad.addColorStop(0.6, isDark ? 'rgba(34, 211, 238, 0.16)' : 'rgba(14, 165, 233, 0.11)');
+    auraGrad.addColorStop(1, 'rgba(34, 211, 238, 0)');
+  } else if (isSpring) {
+    auraGrad.addColorStop(0, isDark ? 'rgba(34, 211, 238, 0.26)' : 'rgba(6, 182, 212, 0.18)');
+    auraGrad.addColorStop(0.65, isDark ? 'rgba(34, 211, 238, 0.10)' : 'rgba(14, 165, 233, 0.08)');
+    auraGrad.addColorStop(1, 'rgba(34, 211, 238, 0)');
+  } else if (isNeap) {
+    auraGrad.addColorStop(0, isDark ? 'rgba(100, 149, 237, 0.18)' : 'rgba(59, 130, 246, 0.12)');
+    auraGrad.addColorStop(1, 'rgba(100, 149, 237, 0)');
+  } else {
+    auraGrad.addColorStop(0, isDark ? 'rgba(56, 189, 248, 0.22)' : 'rgba(14, 165, 233, 0.14)');
+    auraGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  }
+  ctx.fillStyle = auraGrad;
   ctx.fill();
-  ctx.strokeStyle = isDark ? 'rgba(103, 232, 249, 0.88)' : 'rgba(8, 145, 178, 0.85)';
-  ctx.lineWidth = 2.0;
+
+  // Layer 2: Main multi-stop aquatic ocean swell fill
+  tracePoly(pts);
+  const oceanGrad = ctx.createRadialGradient(pCenter.sx, pCenter.sy, earthScreenR * 0.92, pCenter.sx, pCenter.sy, gradOuterR);
+  if (isDark) {
+    if (isKing) {
+      oceanGrad.addColorStop(0, 'rgba(2, 132, 199, 0.42)');
+      oceanGrad.addColorStop(0.52, 'rgba(34, 211, 238, 0.34)');
+      oceanGrad.addColorStop(1, 'rgba(165, 243, 252, 0.46)');
+    } else if (isSpring) {
+      oceanGrad.addColorStop(0, 'rgba(3, 105, 161, 0.36)');
+      oceanGrad.addColorStop(0.55, 'rgba(34, 211, 238, 0.28)');
+      oceanGrad.addColorStop(1, 'rgba(125, 211, 252, 0.38)');
+    } else if (isNeap) {
+      oceanGrad.addColorStop(0, 'rgba(30, 64, 175, 0.26)');
+      oceanGrad.addColorStop(0.6, 'rgba(56, 189, 248, 0.18)');
+      oceanGrad.addColorStop(1, 'rgba(147, 197, 253, 0.24)');
+    } else {
+      oceanGrad.addColorStop(0, 'rgba(3, 105, 161, 0.30)');
+      oceanGrad.addColorStop(0.6, 'rgba(34, 211, 238, 0.22)');
+      oceanGrad.addColorStop(1, 'rgba(125, 211, 252, 0.30)');
+    }
+  } else {
+    oceanGrad.addColorStop(0, isNeap ? 'rgba(37, 99, 235, 0.16)' : 'rgba(2, 132, 199, 0.24)');
+    oceanGrad.addColorStop(0.6, isNeap ? 'rgba(96, 165, 250, 0.12)' : 'rgba(6, 182, 212, 0.18)');
+    oceanGrad.addColorStop(1, isNeap ? 'rgba(59, 130, 246, 0.22)' : 'rgba(8, 145, 178, 0.28)');
+  }
+  ctx.fillStyle = oceanGrad;
+  ctx.fill();
+
+  // Layer 3: Reference mean sea level dashed ring + delicate inner swell contour
+  const meanPts = sampleCircle3D({ x: 0, y: 0, z: 0 }, earthR * 1.18, { x: 0, y: 1, z: 0 }, 64);
+  drawPolyline3D(
+    ctx,
+    proj,
+    meanPts,
+    isDark ? 'rgba(186, 230, 253, 0.24)' : 'rgba(2, 132, 199, 0.24)',
+    1.0,
+    { closed: true, dash: [3, 4] }
+  );
+  drawPolyline3D(
+    ctx,
+    proj,
+    midPts,
+    isDark ? 'rgba(165, 243, 252, 0.26)' : 'rgba(8, 145, 178, 0.22)',
+    0.9,
+    { closed: true }
+  );
+
+  // Layer 4: Luminous outer waterline rim
+  tracePoly(pts);
+  ctx.strokeStyle = isKing
+    ? (isDark ? 'rgba(165, 243, 252, 0.94)' : 'rgba(2, 132, 199, 0.92)')
+    : isNeap
+      ? (isDark ? 'rgba(147, 197, 253, 0.72)' : 'rgba(37, 99, 235, 0.65)')
+      : (isDark ? 'rgba(103, 232, 249, 0.88)' : 'rgba(8, 145, 178, 0.84)');
+  ctx.lineWidth = isKing ? 2.1 : 1.7;
   ctx.stroke();
+
+  // Specular high-tide crest arcs & subtle outward pull arrowheads at the 2 opposing peaks
+  const peakRad = d2r(solved.tides?.peakAngleDeg || 0);
+  const crestHalfSpan = d2r(22);
+  const crestColor = isDark
+    ? (isNeap ? 'rgba(191, 219, 254, 0.78)' : 'rgba(224, 242, 254, 0.92)')
+    : (isNeap ? 'rgba(37, 99, 235, 0.78)' : 'rgba(2, 132, 199, 0.92)');
+
+  for (const baseAng of [peakRad, peakRad + Math.PI]) {
+    const arcPts = [];
+    for (let s = -6; s <= 6; s += 1) {
+      const th = baseAng + (s / 6) * crestHalfSpan;
+      const rB = computeTidalBulgeRadius(th, solved.elongationDeg, solved.distanceKm, earthR);
+      arcPts.push({ x: Math.cos(th) * rB, y: 0, z: -Math.sin(th) * rB });
+    }
+    drawPolyline3D(ctx, proj, arcPts, crestColor, isKing ? 2.9 : 2.4);
+
+    // Sleek outward chevron arrowhead along the tidal peak axis
+    const rPeak = computeTidalBulgeRadius(baseAng, solved.elongationDeg, solved.distanceKm, earthR);
+    const pStart = proj.project(Math.cos(baseAng) * (rPeak + 4), 0, -Math.sin(baseAng) * (rPeak + 4));
+    const pTip = proj.project(Math.cos(baseAng) * (rPeak + (isKing ? 13 : 10)), 0, -Math.sin(baseAng) * (rPeak + (isKing ? 13 : 10)));
+    const dx = pTip.sx - pStart.sx;
+    const dy = pTip.sy - pStart.sy;
+    const len = Math.hypot(dx, dy);
+    if (len > 1.5) {
+      const ux = dx / len;
+      const uy = dy / len;
+      const px = -uy;
+      const py = ux;
+      ctx.beginPath();
+      ctx.moveTo(pStart.sx, pStart.sy);
+      ctx.lineTo(pTip.sx, pTip.sy);
+      ctx.strokeStyle = crestColor;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(pTip.sx + ux * 1.5, pTip.sy + uy * 1.5);
+      ctx.lineTo(pTip.sx - ux * 4.5 + px * 3.2, pTip.sy - uy * 4.5 + py * 3.2);
+      ctx.lineTo(pTip.sx - ux * 4.5 - px * 3.2, pTip.sy - uy * 4.5 - py * 3.2);
+      ctx.closePath();
+      ctx.fillStyle = crestColor;
+      ctx.fill();
+    }
+  }
+
   ctx.restore();
 }
 
-function drawEarthAndObserver(ctx, proj, earthR, solved, showHorizonDisc, pitchDeg, labelQueue, isDark) {
-  // Subtle North Ecliptic Pole axis (hide in top-down North view pitch > 72° for clean clarity)
-  if (pitchDeg <= 72) {
+function drawEarthAndObserver(ctx, proj, earthR, solved, showHorizonDisc, pitchDeg, isNorthView, labelQueue, isDark) {
+  // Subtle North Ecliptic Pole axis (hide in top-down North view for clean clarity)
+  if (pitchDeg <= 72 && !isNorthView) {
     drawLine3D(ctx, proj, { x: 0, y: -earthR * 1.6, z: 0 }, { x: 0, y: earthR * 1.9, z: 0 }, isDark ? 'rgba(125, 211, 252, 0.48)' : 'rgba(2, 132, 199, 0.48)', 1.4, [4, 3]);
     queueLabel3D(labelQueue, proj, { x: 0, y: earthR * 2.25, z: 0 }, 'ขั้วเหนือสุริยวิถี', {
       bg: isDark ? 'rgba(2, 132, 199, 0.72)' : 'rgba(224, 242, 254, 0.96)',
@@ -850,8 +1106,8 @@ function drawMoonInOrbit(ctx, proj, moonPos, moonR, solved, showTidalFlag, isDar
 
 function drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, isHorizonMode = false) {
   const compact = width < 640;
-  const boxW = compact ? 136 : 182;
-  const boxH = compact ? 168 : 210;
+  const boxW = compact ? 154 : 204;
+  const boxH = compact ? 186 : 232;
   const rightPad = compact ? 10 : 16;
   const bottomPad = (layoutOpts.bottomSafe || 84) + (compact ? 6 : 10);
   const x = width - boxW - rightPad;
@@ -862,7 +1118,7 @@ function drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, isHori
   ctx.save();
   ctx.beginPath();
   ctx.roundRect(x, y, boxW, boxH, 16);
-  ctx.fillStyle = isDark ? 'rgba(8, 15, 32, 0.82)' : 'rgba(255, 255, 255, 0.88)';
+  ctx.fillStyle = isDark ? 'rgba(8, 15, 32, 0.84)' : 'rgba(255, 255, 255, 0.90)';
   ctx.fill();
   ctx.strokeStyle = solved.eclipse.isEclipse
     ? (solved.eclipse.isLunar ? 'rgba(251, 146, 60, 0.7)' : 'rgba(250, 204, 21, 0.76)')
@@ -876,9 +1132,9 @@ function drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, isHori
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(
-    solved.eclipse.isEclipse ? solved.eclipse.nameTh : 'ภาพจากผู้สังเกตบนโลก',
+    solved.eclipse.isEclipse ? solved.eclipse.nameTh : 'ภาพดวงจันทร์ที่มองเห็น',
     cx,
-    y + 17
+    y + 18
   );
 
   // Orbit modes use Standard North-Up (0 rad). Horizon mode rotates bright limb toward Sun!
@@ -888,9 +1144,12 @@ function drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, isHori
     : 0;
 
   // Supermoon vs Micromoon dynamic scaling (~14% apparent size change)
+  const baseDiscR = compact ? 33 : 43;
   const sizeRatio = clamp(MEAN_DISTANCE_KM / solved.distanceKm, 0.90, 1.12);
-  const discR = (compact ? 36 : 47) * sizeRatio;
-  const discCy = y + (compact ? 70 : 84);
+  const discR = baseDiscR * sizeRatio;
+  const discCy = y + (compact ? 78 : 96);
+  const ringR = baseDiscR * 1.12;
+
   drawMoonDiscPhase(ctx, cx, discCy, discR, psi, {
     rotationRad: rotRad,
     eclipse: solved.eclipse,
@@ -898,7 +1157,77 @@ function drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, isHori
     isDark
   });
 
+  // Celestial compass markers around the Moon disc
+  const compCol = isDark ? 'rgba(148, 163, 184, 0.92)' : 'rgba(71, 85, 105, 0.92)';
+  ctx.save();
+  ctx.font = `700 ${compact ? 8.5 : 9.2}px Sarabun, sans-serif`;
+  ctx.fillStyle = compCol;
+  ctx.textBaseline = 'middle';
+  if (!isHorizonMode) {
+    ctx.textAlign = 'center';
+    ctx.fillText('N', cx, discCy - ringR - 9);
+    ctx.fillText('S', cx, discCy + ringR + 9);
+    ctx.textAlign = 'left';
+    ctx.fillText(compact ? 'W' : 'W (ต.ต.)', cx + ringR + 6, discCy);
+    ctx.textAlign = 'right';
+    ctx.fillText(compact ? 'E' : 'E (ต.อ.)', cx - ringR - 6, discCy);
+  } else {
+    ctx.textAlign = 'center';
+    ctx.fillText('Z', cx, discCy - ringR - 9);
+  }
+  ctx.restore();
+
+  // Golden Sun direction indicator outside bright limb
+  const isSolarEclipse = Boolean(solved.eclipse && solved.eclipse.isSolar);
+  if (!isSolarEclipse && psi > 5 && psi < 355 && Math.abs(psi - 180) > 5) {
+    ctx.save();
+    ctx.fillStyle = isDark ? '#fbbf24' : '#d97706';
+    ctx.strokeStyle = isDark ? '#fbbf24' : '#d97706';
+    ctx.font = `700 ${compact ? 9.5 : 10.5}px Sarabun, sans-serif`;
+    ctx.textBaseline = 'middle';
+    if (!isHorizonMode) {
+      const sunY = discCy - ringR * 0.68;
+      if (psi < 180) {
+        // Waxing: sunlight from Right (W)
+        ctx.textAlign = 'right';
+        ctx.fillText('← ☉', x + boxW - (compact ? 10 : 14), sunY);
+      } else {
+        // Waning: sunlight from Left (E)
+        ctx.textAlign = 'left';
+        ctx.fillText('☉ →', x + (compact ? 10 : 14), sunY);
+      }
+    } else {
+      const ang = solved.sky.brightLimbAngleRad;
+      const ux = Math.cos(ang);
+      const uy = -Math.sin(ang);
+      const sx = clamp(cx + ux * (ringR + 15), x + 14, x + boxW - 14);
+      const sy = clamp(discCy + uy * (ringR + 15), y + 32, y + boxH - 58);
+      ctx.textAlign = 'center';
+      ctx.fillText('☉', sx, sy);
+      const ax0 = sx - ux * 6;
+      const ay0 = sy - uy * 6;
+      const ax1 = sx - ux * 13;
+      const ay1 = sy - uy * 13;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(ax0, ay0);
+      ctx.lineTo(ax1, ay1);
+      ctx.stroke();
+      const px = -uy;
+      const py = ux;
+      ctx.beginPath();
+      ctx.moveTo(ax1, ay1);
+      ctx.lineTo(ax1 + ux * 3.5 + px * 2.4, ay1 + uy * 3.5 + py * 2.4);
+      ctx.lineTo(ax1 + ux * 3.5 - px * 2.4, ay1 + uy * 3.5 - py * 2.4);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   // Caption line 1: Thai phase name
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
   ctx.font = `600 ${compact ? 10.5 : 11.5}px Sarabun, sans-serif`;
   ctx.fillStyle = isDark ? '#f1f5f9' : '#0f172a';
   ctx.fillText(solved.phase.shortTh, cx, y + boxH - (compact ? 42 : 46));
@@ -916,10 +1245,11 @@ function drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, isHori
   );
 
   // Caption line 3: Orientation standard note
-  ctx.font = `500 ${compact ? 8.5 : 9.2}px Sarabun, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.font = `500 ${compact ? 8.4 : 9.2}px Sarabun, sans-serif`;
   ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
   ctx.fillText(
-    isHorizonMode ? 'เอียงตามท้องฟ้าจริง (Zenith-up)' : 'เหนือชี้ขึ้น (มาตรฐาน สสวท.)',
+    isHorizonMode ? 'เอียงตามท้องฟ้าจริง' : 'เหนืออยู่บน (มาตรฐาน สสวท.)',
     cx,
     y + boxH - 12
   );
@@ -1162,10 +1492,10 @@ function renderOrbitScene(ctx, width, height, state, solved, camera, layoutOpts,
   if (pMoonDepth < pEarthDepth) {
     drawMoonInOrbit(ctx, proj, moonPos, moonR, solved, state.layers.tidalFlag, isDark);
     if (state.layers.tidalBulge) drawTidalBulge3D(ctx, proj, earthR, solved, isDark);
-    earthScreen = drawEarthAndObserver(ctx, proj, earthR, solved, state.layers.horizonDisc, camera.pitchDeg, labelQueue, isDark);
+    earthScreen = drawEarthAndObserver(ctx, proj, earthR, solved, state.layers.horizonDisc, camera.pitchDeg, isNorthView, labelQueue, isDark);
   } else {
     if (state.layers.tidalBulge) drawTidalBulge3D(ctx, proj, earthR, solved, isDark);
-    earthScreen = drawEarthAndObserver(ctx, proj, earthR, solved, state.layers.horizonDisc, camera.pitchDeg, labelQueue, isDark);
+    earthScreen = drawEarthAndObserver(ctx, proj, earthR, solved, state.layers.horizonDisc, camera.pitchDeg, isNorthView, labelQueue, isDark);
     drawMoonInOrbit(ctx, proj, moonPos, moonR, solved, state.layers.tidalFlag, isDark);
   }
 
@@ -1452,7 +1782,7 @@ function renderHorizonDome(ctx, width, height, state, solved, camera, layoutOpts
 
   ctx.fillStyle = solved.sky.moon.aboveHorizon ? (isDark ? '#34d399' : '#059669') : (isDark ? '#fb7185' : '#e11d48');
   ctx.fillText(
-    solved.sky.moon.aboveHorizon ? 'ดวงจันทร์อยู่เหนือขอบฟ้า' : 'ดวงจันทร์อยู่ใต้ขอบฟ้า (ถูกซ่อนในโดม)',
+    solved.sky.moon.aboveHorizon ? 'ดวงจันทร์อยู่เหนือขอบฟ้า' : 'ดวงจันทร์อยู่ใต้ขอบฟ้า',
     cardX + 12,
     cardY + 63
   );

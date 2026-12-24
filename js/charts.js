@@ -176,7 +176,7 @@ export function renderIlluminationChart(canvas, state, solved, curve) {
   ctx.fillStyle = pal.muted;
   ctx.textAlign = 'center';
   ctx.font = '600 10px Sarabun, sans-serif';
-  ctx.fillText('อายุจันทร์ในรอบเดือนดิถี (วัน)', padL + pw / 2, h - 10);
+  ctx.fillText('อายุจันทร์ในรอบเดือน (วัน)', padL + pw / 2, h - 10);
 }
 
 export function renderNodeLatitudeChart(canvas, state, solved, curve) {
@@ -292,7 +292,7 @@ export function renderNodeLatitudeChart(canvas, state, solved, curve) {
   ctx.fillStyle = pal.muted;
   ctx.textAlign = 'center';
   ctx.font = '600 10px Sarabun, sans-serif';
-  ctx.fillText('แถบเหลือง ≈ หน้าต่างสุริยุปราคา (±1.48°)  |  แถบแดง ≈ หน้าต่างจันทรุปราคา (±0.99°)', padL + pw / 2, h - 10);
+  ctx.fillText('แถบเหลือง: ช่วงสุริยุปราคา (±1.48°)  |  แถบแดง: ช่วงจันทรุปราคา (±0.99°)', padL + pw / 2, h - 10);
 }
 
 /**
@@ -434,5 +434,5 @@ export function renderTideChart(canvas, state, solved, dailyCurve) {
   );
   ctx.fillStyle = pal.muted;
   ctx.font = '600 10px Sarabun, sans-serif';
-  ctx.fillText('เวลาท้องถิ่นใน 1 วันจันทรคติ (24 ชม. 50 นาที — เส้นประเหลือง ≈ น้ำเกิด, เทา ≈ น้ำตาย)', padL + pw / 2, h - 10);
+  ctx.fillText('เวลาท้องถิ่นใน 1 วันจันทรคติ (24 ชม. 50 นาที — ประเหลือง: น้ำเกิด, ประเทา: น้ำตาย)', padL + pw / 2, h - 10);
 }

@@ -27,12 +27,15 @@ import {
   computeMonthlyCurve,
   computeDiurnalArcPoints,
   computeTerminatorPoints,
+  computeShadowMaskPoints,
   computeOrbitMoonPos3D,
   computeTidalFlagVector,
   computeMoonUmbraVisualLength,
+  computeMoonShadowConeAtPhase,
   computeEarthUmbraVisualLength,
   computeKeplerDistanceKm,
   computeKeplerAngularSpeedFactor,
+  getVisualEccentricity,
   computeTidalState,
   computeDailyTideCurve,
   computeTidalBulgeRadius,
@@ -383,13 +386,92 @@ test('index.html enforces astronomy category, hidden nightVisionBtn, and require
   }
 });
 
-test('sw.js sets CACHE_NAME lunar-phases-v5, ignores search, and caches KaTeX 0.19.1', () => {
+test('sw.js sets CACHE_NAME lunar-phases-v6, precaches moon-texture.jpg, ignores search, and caches KaTeX 0.19.1', () => {
   const sw = readText('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'lunar-phases-v5'"));
+  assert.ok(sw.includes("CACHE_NAME = 'lunar-phases-v6'"));
+  assert.ok(sw.includes("'./assets/moon-texture.jpg'"));
   assert.ok(sw.includes('{ ignoreSearch: true }'));
   assert.ok(sw.includes('katex@0.19.1'));
   assert.ok(sw.includes('katex.min.css'));
   assert.ok(sw.includes('katex.min.js'));
+});
+
+test('v6: Moon shadow cone length is phase-invariant across psi = 69° -> 111° with zero jump', () => {
+  const at69 = computeMoonShadowConeAtPhase(MEAN_DISTANCE_KM, 69, 160, 32);
+  const at111 = computeMoonShadowConeAtPhase(MEAN_DISTANCE_KM, 111, 160, 32);
+  assert.equal(at69.umbraLen, at111.umbraLen);
+  assert.equal(at69.penumbraLen, at111.penumbraLen);
+  assert.equal(at69.reachesEarthSurface, at111.reachesEarthSurface);
+
+  const renSrc = readText('js/canvas-renderer.js');
+  assert.equal(renSrc.includes('moonNearSunSide'), false, 'Legacy moonNearSunSide jump must be removed');
+  assert.equal(renSrc.includes('umbraLen * 0.56'), false, 'Legacy 0.56 truncation must be removed');
+});
+
+test('v6: computeShadowMaskPoints is exact complement of computeTerminatorPoints area', () => {
+  const R = 50;
+  const polyArea = (pts) => {
+    let sum = 0;
+    for (let i = 0; i < pts.length; i += 1) {
+      const a = pts[i];
+      const b = pts[(i + 1) % pts.length];
+      sum += a.x * b.y - b.x * a.y;
+    }
+    return Math.abs(sum) / 2;
+  };
+  assert.equal(computeShadowMaskPoints(0, R, 64).mode, 'full-dark');
+  assert.equal(computeShadowMaskPoints(180, R, 64).mode, 'none');
+
+  for (const psi of [45, 90, 135, 206, 270, 315]) {
+    const mask = computeShadowMaskPoints(psi, R, 64);
+    assert.equal(mask.mode, 'shadow');
+    assert.equal(mask.darkSide, psi < 180 ? 'left' : 'right');
+    const expectedDarkArea = (1 - computeIllumination(psi)) * Math.PI * R * R;
+    const actualDarkArea = polyArea(mask.points);
+    assert.ok(
+      Math.abs(actualDarkArea - expectedDarkArea) / expectedDarkArea < 0.015,
+      `Shadow mask area mismatch at psi=${psi}: ${actualDarkArea} vs ${expectedDarkArea}`
+    );
+  }
+});
+
+test('v6: prob-annular simState evaluates to solar-annular at Apogee', () => {
+  const prob = LUNAR_PROBLEMS.find((p) => p.id === 'prob-annular');
+  assert.ok(prob && prob.simState);
+  const solved = solveLunarState(prob.simState);
+  assert.equal(solved.eclipse.kind, 'solar-annular');
+  assert.ok(solved.distanceKm >= 406000, `Expected Apogee distance >= 406000, got ${solved.distanceKm}`);
+});
+
+test('v6: NASA Moon texture exists in assets/, is valid JPEG (15-150 KB), and is precached', () => {
+  const texPath = path.join(ROOT_DIR, 'assets', 'moon-texture.jpg');
+  assert.ok(fs.existsSync(texPath), 'Missing assets/moon-texture.jpg');
+  const buf = fs.readFileSync(texPath);
+  assert.ok(buf.length >= 15 * 1024 && buf.length <= 150 * 1024, `Unexpected moon-texture.jpg size: ${buf.length} bytes`);
+  assert.equal(buf[0], 0xff, 'Invalid JPEG header byte 0');
+  assert.equal(buf[1], 0xd8, 'Invalid JPEG header byte 1');
+  const sw = readText('sw.js');
+  assert.ok(sw.includes('./assets/moon-texture.jpg'));
+});
+
+test('v6: UI, CSS [hidden], math-render save/restore, and manual orbitShape guards hold', () => {
+  const mathSrc = readText('js/math-render.js');
+  const fnMatch = mathSrc.match(/export function drawMathTokens[\s\S]*?\n\}/);
+  assert.ok(fnMatch && fnMatch[0].includes('ctx.save()') && fnMatch[0].includes('ctx.restore()'), 'drawMathTokens must wrap ctx.save()/ctx.restore()');
+
+  const css = readText('styles/main.css');
+  assert.ok(css.includes('.lp-eclipse-badge[hidden]'));
+  assert.ok(css.includes('display: none !important'));
+
+  const html = readText('index.html');
+  assert.ok(html.includes('id="lpTimeModeBtn"'));
+  assert.ok(html.includes('id="lpChecklistToggleBtn"'));
+  assert.ok(html.includes('กราฟความสว่าง • โหนด • น้ำขึ้น-ลง'));
+  assert.ok(html.includes('./styles/main.css?v=6'));
+  assert.ok(html.includes('./js/app.js?v=6'));
+
+  assert.equal(getVisualEccentricity(null), 0);
+  assert.equal(getVisualEccentricity('custom'), 0);
 });
 
 test('v5: computeTidalBulgeRadius stays >= 1.03 * earthR continuously 360° with King > Spring > Neap', () => {
@@ -423,7 +505,7 @@ test('v5: static guards enforce sidebar leftOffset, shadow ring pitch range, and
 
   const renSrc = readText('js/canvas-renderer.js');
   assert.ok(renSrc.includes('absPitch >= 12 && absPitch <= 68 && absLx >= 0.45'));
-  assert.ok(renSrc.includes('if (pitchDeg <= 72)'));
+  assert.ok(renSrc.includes('if (pitchDeg <= 72 && !isNorthView)'));
 });
 
 test('v3: CAMERA_PRESETS.side exists with edge-on pitchDeg === 0 and index.html wires data-cam-preset="side"', () => {

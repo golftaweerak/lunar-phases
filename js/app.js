@@ -19,7 +19,7 @@ import {
   computeDailyTideCurve
 } from './lunar-engine.js';
 import { CAMERA_PRESETS } from './projection3d.js';
-import { renderLunarStage } from './canvas-renderer.js';
+import { renderLunarStage, setMoonTextureLoadCallback } from './canvas-renderer.js';
 import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js';
 import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js';
 import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js';
@@ -35,7 +35,7 @@ const PRESETS = {
   'solar-total': { elongationDeg: 0, localTimeHours: 12, useTilt: true, nodeAngleDeg: 0, perigeeAngleDeg: 0, orbitShape: 'exaggerated' },
   'solar-annular': { elongationDeg: 0, localTimeHours: 12, useTilt: true, nodeAngleDeg: 0, perigeeAngleDeg: 180, orbitShape: 'exaggerated' },
   'lunar-total': { elongationDeg: 180, localTimeHours: 0, useTilt: true, nodeAngleDeg: 0, orbitShape: 'exaggerated' },
-  'spring-tide': { elongationDeg: 180, localTimeHours: 0, useTilt: true, nodeAngleDeg: 55, perigeeAngleDeg: 180, orbitShape: 'exaggerated', enableTidalBulge: true },
+  'spring-tide': { elongationDeg: 180, localTimeHours: 0, useTilt: true, nodeAngleDeg: 55, perigeeAngleDeg: 90, orbitShape: 'exaggerated', enableTidalBulge: true },
   'neap-tide': { elongationDeg: 90, localTimeHours: 18, useTilt: true, nodeAngleDeg: 55, orbitShape: 'exaggerated', enableTidalBulge: true }
 };
 
@@ -63,6 +63,7 @@ const DEFAULT_STATE = {
   showSiderealCompare: false,
   playing: false,
   speedIdx: 1,
+  timeMode: 'orbit',
   activeMissionId: '',
   layers: {
     sunShadow: true,
@@ -260,6 +261,10 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     camera.yawDeg = p.id === 'side' ? -state.nodeAngleDeg : p.yawDeg;
     camera.pitchDeg = p.id === 'side' ? 0 : p.pitchDeg;
     camera.zoom = p.zoom;
+    if (p.id === 'horizon') {
+      state.timeMode = 'day';
+      syncTimeModeUI();
+    }
     document.querySelectorAll('[data-cam-preset]').forEach((btn) => {
       const isActive = btn.getAttribute('data-cam-preset') === p.id;
       btn.classList.toggle('is-active', isActive);
@@ -437,10 +442,24 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     const mission = LUNAR_MISSIONS.find((m) => m.id === state.activeMissionId);
     if (mission && mission.presetState) {
       applyPresetState(mission.presetState);
-      showToast(`เริ่มภารกิจ: ระดับ ${mission.level}`);
+      showToast(`เริ่มภารกิจระดับ ${mission.level}`);
+      if (window.innerWidth < 1024) {
+        sidebarApi?.setOpen?.(false);
+      }
     }
     drawCurrent();
   }
+
+  document.getElementById('lpChecklistToggleBtn')?.addEventListener('click', () => {
+    const listEl = document.getElementById('lpChecklistList');
+    const toggleBtn = document.getElementById('lpChecklistToggleBtn');
+    if (!listEl || !toggleBtn) return;
+    const willCollapse = !listEl.hidden;
+    listEl.hidden = willCollapse;
+    toggleBtn.textContent = willCollapse ? 'กาง' : 'ย่อ';
+    toggleBtn.setAttribute('aria-expanded', String(!willCollapse));
+    drawCurrent();
+  });
 
   document.getElementById('lpChecklistCloseBtn')?.addEventListener('click', () => {
     state.activeMissionId = '';
@@ -519,8 +538,11 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
       if (!p) return;
       applyPresetState(p);
       document.querySelectorAll('[data-preset]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      if (window.innerWidth < 1024) {
+        sidebarApi?.setOpen?.(false);
+      }
       drawCurrent();
-      showToast(`ตั้งค่า: ${btn.textContent}`);
+      showToast(`เลือก: ${btn.textContent}`);
     });
   });
 
@@ -530,6 +552,26 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
   const pauseIcon = document.getElementById('lpPauseIcon');
   const playLabel = document.getElementById('lpPlayLabel');
   const speedBtn = document.getElementById('lpSpeedBtn');
+  const timeModeBtn = document.getElementById('lpTimeModeBtn');
+  const timeModeLabel = document.getElementById('lpTimeModeLabel');
+
+  function syncTimeModeUI() {
+    const isDay = state.timeMode === 'day';
+    if (timeModeBtn) {
+      timeModeBtn.classList.toggle('is-active', isDay);
+      timeModeBtn.setAttribute('aria-pressed', String(isDay));
+    }
+    if (timeModeLabel) {
+      timeModeLabel.textContent = isDay ? 'หมุนโลก 24 ชม.' : 'โคจรรายเดือน';
+    }
+  }
+
+  timeModeBtn?.addEventListener('click', () => {
+    state.timeMode = state.timeMode === 'day' ? 'orbit' : 'day';
+    syncTimeModeUI();
+    drawCurrent();
+    showToast(state.timeMode === 'day' ? 'โหมดเวลา: หมุนโลก 24 ชม.' : 'โหมดเวลา: โคจรรายเดือน');
+  });
 
   function setPlaying(playing) {
     state.playing = playing;
@@ -553,12 +595,18 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
       latitudeDeg: DEFAULT_STATE.latitudeDeg,
       useTilt: true,
       nodeAngleDeg: DEFAULT_STATE.nodeAngleDeg,
+      perigeeAngleDeg: DEFAULT_STATE.perigeeAngleDeg,
+      orbitShape: DEFAULT_STATE.orbitShape,
       distanceKm: MEAN_DISTANCE_KM,
       tidalLocked: true,
-      showSiderealCompare: false
+      showSiderealCompare: false,
+      timeMode: 'orbit',
+      layers: { ...DEFAULT_STATE.layers }
     });
+    syncLayerUI();
+    syncTimeModeUI();
     setCameraPreset('3d');
-    showToast('รีเซ็ตมุมกล้องและพารามิเตอร์แล้ว');
+    showToast('รีเซ็ตค่าเริ่มต้นแล้ว');
   });
 
   document.getElementById('lpZoomInBtn')?.addEventListener('click', () => {
@@ -672,8 +720,11 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
 
     const hudSummary = document.getElementById('lpHudSummary');
     if (hudSummary) {
+      const timeSnippet = (state.timeMode === 'day' || camera.preset === 'horizon')
+        ? ` • เวลา ${formatHoursHM(state.localTimeHours)}`
+        : '';
       const tideSnippet = state.layers.tidalBulge ? ` • ${solved.tides.statusTh} (${solved.tides.tideType === 'neap' ? 'น้ำตาย' : solved.tides.tideType === 'king' ? 'King Tide' : solved.tides.tideType === 'spring' ? 'น้ำเกิด' : 'ปานกลาง'})` : '';
-      hudSummary.textContent = `${solved.phase.shortTh} • สว่าง ${(solved.phase.illumination * 100).toFixed(0)}% • ψ ${solved.elongationDeg.toFixed(0)}° • ขึ้น ${solved.sky.riseText} / ตก ${solved.sky.setText}${tideSnippet}`;
+      hudSummary.textContent = `${solved.phase.shortTh} • สว่าง ${(solved.phase.illumination * 100).toFixed(0)}% • ψ ${solved.elongationDeg.toFixed(0)}°${timeSnippet} • ขึ้น ${solved.sky.riseText} / ตก ${solved.sky.setText}${tideSnippet}`;
     }
     const badge = document.getElementById('lpEclipseBadge');
     if (badge) {
@@ -829,9 +880,15 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     const dt = Math.min(0.08, Math.max(0, (ts - lastTs) / 1000));
     lastTs = ts;
     if (state.playing) {
-      const solvedNow = solveLunarState(state);
-      const rateDegPerSec = 14 * SPEEDS[state.speedIdx] * solvedNow.keplerSpeedFactor;
-      state.elongationDeg = wrap360(state.elongationDeg + dt * rateDegPerSec);
+      if (state.timeMode === 'day') {
+        const dHours = dt * 2.4 * SPEEDS[state.speedIdx];
+        state.localTimeHours = wrap24(state.localTimeHours + dHours);
+        state.elongationDeg = wrap360(state.elongationDeg + (dHours / 24) * (360 / SYNODIC_MONTH_DAYS));
+      } else {
+        const solvedNow = solveLunarState(state);
+        const rateDegPerSec = 14 * SPEEDS[state.speedIdx] * solvedNow.keplerSpeedFactor;
+        state.elongationDeg = wrap360(state.elongationDeg + dt * rateDegPerSec);
+      }
       drawCurrent();
     }
     requestAnimationFrame(tick);
@@ -854,7 +911,9 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
   }
 
   // Initial render
+  setMoonTextureLoadCallback(() => drawCurrent());
   syncLayerUI();
+  syncTimeModeUI();
   renderStaticMath(document);
   renderMissionsAndProblems();
   drawCurrent();

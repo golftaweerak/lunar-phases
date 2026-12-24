@@ -29,7 +29,7 @@ export const LUNAR_MISSIONS = [
     level: 2,
     plainTitle: 'ระดับ 2: สร้างสุริยุปราคาเต็มดวง (ใกล้โลกที่สุด)',
     desc: 'จัดดวงจันทร์ให้อยู่ตรงจันทร์ดับ (ψ ≈ 0°) บนแนวโหนด (β ≈ 0°) และปรับระยะห่างใกล้ Perigee เพื่อให้เงามืดแตะผิวโลก',
-    presetState: { elongationDeg: 18, localTimeHours: 12, useTilt: true, nodeAngleDeg: 35, distanceKm: MEAN_DISTANCE_KM },
+    presetState: { elongationDeg: 18, localTimeHours: 12, useTilt: true, nodeAngleDeg: 35, perigeeAngleDeg: 0, orbitShape: 'exaggerated', distanceKm: MEAN_DISTANCE_KM },
     evaluate(state, solved) {
       const newOk = solved.elongationDeg <= 4 || solved.elongationDeg >= 356;
       const nodeOk = Math.abs(solved.eclipse.eclipticLatDeg) <= 0.5;
@@ -49,7 +49,7 @@ export const LUNAR_MISSIONS = [
     level: 3,
     plainTitle: 'ระดับ 3: เปรียบเทียบสุริยุปราคาวงแหวน (ไกลโลกที่สุด)',
     desc: 'คงตำแหน่งจันทร์ดับและแนวโหนดไว้ แต่เลื่อนระยะดวงจันทร์ไปใกล้ Apogee (406,700 km) เพื่อสังเกตวงแหวนไฟ',
-    presetState: { elongationDeg: 0, localTimeHours: 12, useTilt: true, nodeAngleDeg: 0, distanceKm: PERIGEE_KM },
+    presetState: { elongationDeg: 0, localTimeHours: 12, useTilt: true, nodeAngleDeg: 0, perigeeAngleDeg: 0, orbitShape: 'exaggerated', distanceKm: PERIGEE_KM },
     evaluate(state, solved) {
       const distOk = solved.distanceKm >= 390000;
       const ratioOk = solved.eclipse.angularRatio < 1;
@@ -83,8 +83,8 @@ export const LUNAR_MISSIONS = [
   {
     id: 'mission-king-tide',
     level: 5,
-    plainTitle: 'ระดับ 5: สำรวจน้ำเกิดสูงสุดใกล้โลก (Perigean Spring Tide)',
-    desc: 'เปิดชั้นกระเปาะน้ำขึ้น–น้ำลง จัดแนวโลก–ดวงจันทร์–ดวงอาทิตย์ตรงกัน (จันทร์ดับหรือจันทร์เพ็ญ) และให้ดวงจันทร์อยู่ใกล้โลกสุด (Perigee) เพื่อสังเกต King Tide',
+    plainTitle: 'ระดับ 5: สำรวจน้ำเกิดสูงสุดใกล้โลก (King Tide)',
+    desc: 'เปิดชั้นน้ำขึ้น–น้ำลง เลื่อนดวงจันทร์มาตรงแนวเดียวกับโลกและดวงอาทิตย์ (จันทร์ดับหรือจันทร์เพ็ญ) ที่จุดใกล้โลกที่สุด (Perigee)',
     presetState: { elongationDeg: 110, localTimeHours: 18, useTilt: true, nodeAngleDeg: 55, perigeeAngleDeg: 180, orbitShape: 'exaggerated', enableTidalBulge: true },
     evaluate(state, solved) {
       const bulgeOn = Boolean(state.layers && state.layers.tidalBulge);
@@ -92,7 +92,7 @@ export const LUNAR_MISSIONS = [
       const distOk = solved.distanceKm <= 368000;
       const isKing = solved.tides && solved.tides.tideType === 'king';
       const checks = [
-        { label: 'เปิดชั้นกระเปาะน้ำขึ้น–น้ำลง', met: bulgeOn, detail: bulgeOn ? 'เปิดอยู่' : 'ปิดอยู่' },
+        { label: 'เปิดชั้นน้ำขึ้น–น้ำลง', met: bulgeOn, detail: bulgeOn ? 'เปิดอยู่' : 'ปิดอยู่' },
         { label: 'จันทร์ดับหรือจันทร์เพ็ญ (แนวเดียวกัน)', met: aligned, detail: `${solved.elongationDeg.toFixed(0)}°` },
         { label: 'ระยะใกล้โลก (Perigee ≤ 368,000 km)', met: distOk, detail: `${Math.round(solved.distanceKm).toLocaleString('en-US')} km` },
         { label: 'เกิดน้ำเกิดสูงสุด (King Tide)', met: isKing, detail: solved.tides?.tideTypeTh || '-' }
@@ -151,7 +151,7 @@ export const LUNAR_PROBLEMS = [
     choices: ['สุริยุปราคาเต็มดวง', 'สุริยุปราคาวงแหวน', 'จันทรุปราคาเงามัว', 'ไม่เกิดอุปราคา'],
     correctIdx: 1,
     explanation: 'ที่ระยะ Apogee ปลายกรวยเงามืดดวงจันทร์ ($L_u \\approx 373{,}000\\text{ km}$) สั้นกว่าระยะถึงผิวโลก ทำให้ขนาดปรากฏดวงจันทร์เล็กกว่าดวงอาทิตย์ จึงเห็นเป็นสุริยุปราคาวงแหวน',
-    simState: { elongationDeg: 0, localTimeHours: 12, useTilt: true, nodeAngleDeg: 0, distanceKm: APOGEE_KM }
+    simState: { elongationDeg: 0, localTimeHours: 12, useTilt: true, nodeAngleDeg: 0, perigeeAngleDeg: 180, orbitShape: 'exaggerated', distanceKm: APOGEE_KM }
   },
   {
     id: 'prob-synodic',

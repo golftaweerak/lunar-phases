@@ -174,7 +174,11 @@ body.lp-immersive-tab .lp-workspace {
   overflow: hidden;
 }
 
-.lp-tab-panel[hidden] {
+.lp-tab-panel[hidden],
+.lp-eclipse-badge[hidden],
+.lp-first-tip[hidden],
+.lp-checklist-card[hidden],
+.lp-checklist-list[hidden] {
   display: none !important;
 }
 
@@ -596,6 +600,13 @@ html[data-color-mode="dark"] .lp-dock-btn {
   background: var(--lp-accent-soft);
   border-color: var(--lp-accent-border);
   color: var(--lp-accent);
+}
+
+.lp-timemode-btn.is-active {
+  background: var(--lp-accent-soft);
+  border-color: var(--lp-accent-border);
+  color: var(--lp-accent);
+  box-shadow: 0 0 12px -4px color-mix(in srgb, var(--lp-accent) 45%, transparent);
 }
 
 .lp-dock-btn svg {

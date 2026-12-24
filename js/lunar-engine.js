@@ -633,10 +633,61 @@ export function computeTerminatorPoints(elongationDeg, radius = 1, steps = 48) {
 }
 
 /**
+ * Exact spherical half-ellipse lunar shadow mask polygon in canonical North-Up frame.
+ * Complementary to `computeTerminatorPoints`: Area(shadowMask) ≈ (1 - k) * pi * R^2.
+ * Waxing (0 < psi < 180): lit RIGHT (+x), dark LEFT (-x).
+ * Waning (180 < psi < 360): lit LEFT (-x), dark RIGHT (+x).
+ */
+export function computeShadowMaskPoints(elongationDeg, radius = 1, steps = 64) {
+  const psi = wrap360(elongationDeg);
+  const n = Math.max(16, Math.floor(steps));
+  const cosPsi = Math.cos(d2r(psi));
+
+  if (psi < 0.05 || psi > 359.95) {
+    return { mode: 'full-dark', darkSide: 'both', terminatorEqX: 0, points: [] };
+  }
+
+  if (Math.abs(psi - 180) < 0.05) {
+    return { mode: 'none', darkSide: 'none', terminatorEqX: 0, points: [] };
+  }
+
+  const isWaxing = psi < 180;
+  const darkSign = isWaxing ? -1 : 1;
+  const litSign = -darkSign;
+  const terminatorEqX = litSign * radius * cosPsi;
+  const points = [];
+
+  // Outer dark semicircle from North (+pi/2) -> dark limb (0) -> South (-pi/2)
+  for (let i = 0; i <= n; i += 1) {
+    const theta = Math.PI / 2 - (i / n) * Math.PI;
+    points.push({
+      x: darkSign * radius * Math.cos(theta),
+      y: -radius * Math.sin(theta)
+    });
+  }
+
+  // Elliptical terminator returning from South (-pi/2) -> Equator (0) -> North (+pi/2)
+  for (let i = 1; i < n; i += 1) {
+    const theta = -Math.PI / 2 + (i / n) * Math.PI;
+    points.push({
+      x: litSign * radius * cosPsi * Math.cos(theta),
+      y: -radius * Math.sin(theta)
+    });
+  }
+
+  return {
+    mode: 'shadow',
+    darkSide: isWaxing ? 'left' : 'right',
+    terminatorEqX,
+    points
+  };
+}
+
+/**
  * Returns visual eccentricity used for drawing the Moon's orbit.
  */
 export function getVisualEccentricity(orbitShape = 'exaggerated') {
-  if (orbitShape === 'circle') return 0;
+  if (!orbitShape || orbitShape === 'circle' || orbitShape === 'custom') return 0;
   if (orbitShape === 'real') return REAL_ORBIT_E;
   return EXAGGERATED_VIS_E;
 }
@@ -766,7 +817,7 @@ export function computeTidalState({
   let tideTypeTh = 'น้ำปานกลาง';
   if (alignSin <= 0.34) {
     tideType = isPerigee ? 'king' : 'spring';
-    tideTypeTh = isPerigee ? 'น้ำเกิดสูงสุดใกล้โลก (King Tide)' : 'น้ำเกิด (Spring Tide)';
+    tideTypeTh = isPerigee ? 'น้ำเกิดสูงสุด (King Tide)' : 'น้ำเกิด (Spring Tide)';
   } else if (alignSin >= 0.92) {
     tideType = 'neap';
     tideTypeTh = 'น้ำตาย (Neap Tide)';
@@ -890,6 +941,15 @@ export function computeMoonUmbraVisualLength(distanceKm, orbitR, earthR) {
     moonUmbraLenKm,
     dCross
   };
+}
+
+/**
+ * Phase-invariant wrapper for Moon shadow cone length across 0°..360°.
+ * Depends ONLY on Earth-Moon distanceKm against a fixed mean-orbit scale (baseOrbitR)
+ * so the shadow cone never jumps abruptly at psi = 90° or 270°.
+ */
+export function computeMoonShadowConeAtPhase(distanceKm, _elongationDeg, baseOrbitR, earthR) {
+  return computeMoonUmbraVisualLength(distanceKm, baseOrbitR, earthR);
 }
 
 /**
