@@ -289,10 +289,41 @@ export function renderNodeLatitudeChart(canvas, state, solved, curve) {
     10.5,
     '600'
   );
+  const measureLine = (str, fs) => {
+    ctx.font = `600 ${fs}px Sarabun, sans-serif`;
+    return ctx.measureText(str).width;
+  };
+  const footer = getNodeChartFooterLayout(pw, measureLine);
   ctx.fillStyle = pal.muted;
   ctx.textAlign = 'center';
-  ctx.font = '600 10px Sarabun, sans-serif';
-  ctx.fillText('แถบเหลือง: ช่วงสุริยุปราคา (±1.48°)  |  แถบแดง: ช่วงจันทรุปราคา (±0.99°)', padL + pw / 2, h - 10);
+  ctx.textBaseline = 'middle';
+  ctx.font = `600 ${footer.fontSize}px Sarabun, sans-serif`;
+  if (footer.lines.length === 1) {
+    ctx.fillText(footer.lines[0], padL + pw / 2, h - 11);
+  } else {
+    ctx.fillText(footer.lines[0], padL + pw / 2, h - 16);
+    ctx.fillText(footer.lines[1], padL + pw / 2, h - 5);
+  }
+}
+
+/**
+ * Pure footer fit helper for Chart 2 so legend text never overflows narrow viewports.
+ */
+export function getNodeChartFooterLayout(maxWidth, measureFn) {
+  const candidates = [
+    { lines: ['แถบเหลือง: สุริยุปราคา (±1.48°) | แถบแดง: จันทรุปราคา (±0.99°)'], fontSize: 10 },
+    { lines: ['เหลือง: สุริยุปราคา (±1.5°) | แดง: จันทรุปราคา (±1.0°)'], fontSize: 9.5 },
+    { lines: ['เหลือง ±1.5° (สุริยุปราคา) | แดง ±1.0° (จันทรุปราคา)'], fontSize: 8.8 }
+  ];
+  for (const c of candidates) {
+    if (c.lines.every((ln) => measureFn(ln, c.fontSize) <= maxWidth)) {
+      return c;
+    }
+  }
+  return {
+    lines: ['แถบเหลือง: สุริยุปราคา (±1.48°)', 'แถบแดง: จันทรุปราคา (±0.99°)'],
+    fontSize: 8.8
+  };
 }
 
 /**

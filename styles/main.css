@@ -334,13 +334,16 @@ html:not(.dark) .lp-eclipse-badge.is-lunar {
   scrollbar-width: none;
   padding: 0.2rem 0.32rem;
   border-radius: 9999px;
-  background: var(--lp-panel-bg);
+  background: rgba(255, 255, 255, 0.94);
   border: 1px solid var(--lp-panel-border);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
   box-shadow: 0 10px 26px -12px rgba(15, 23, 42, 0.30);
   user-select: none;
   -webkit-user-select: none;
+}
+
+html.dark .lp-unified-toolbar,
+html[data-color-mode="dark"] .lp-unified-toolbar {
+  background: rgba(9, 17, 34, 0.90);
 }
 
 .lp-unified-toolbar::-webkit-scrollbar {
@@ -446,11 +449,14 @@ html[data-color-mode="dark"] .lp-chip {
   width: min(560px, calc(100vw - 24px));
   padding: 0.56rem 0.78rem;
   border-radius: 1rem;
-  background: var(--lp-panel-bg);
+  background: rgba(255, 255, 255, 0.94);
   border: 1px solid var(--lp-accent-border);
-  backdrop-filter: blur(26px) saturate(180%);
-  -webkit-backdrop-filter: blur(26px) saturate(180%);
   box-shadow: 0 14px 32px -12px rgba(15, 23, 42, 0.35);
+}
+
+html.dark .lp-checklist-card,
+html[data-color-mode="dark"] .lp-checklist-card {
+  background: rgba(9, 17, 34, 0.92);
 }
 
 .lp-checklist-head {
@@ -520,10 +526,9 @@ html[data-color-mode="dark"] .lp-chip {
   border-radius: 9999px;
   font-size: 0.72rem;
   font-weight: 500;
-  background: rgba(15, 23, 42, 0.82);
+  background: rgba(9, 17, 34, 0.90);
   color: #e0f2fe;
-  border: 1px solid rgba(125, 211, 252, 0.34);
-  backdrop-filter: blur(18px);
+  border: 1px solid rgba(125, 211, 252, 0.38);
 }
 
 .lp-tip-close {

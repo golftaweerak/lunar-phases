@@ -39,10 +39,13 @@ import {
   computeTidalState,
   computeDailyTideCurve,
   computeTidalBulgeRadius,
+  computeTidalEllipsoidAxes,
+  computeTrueScaleGeometry,
   LUNAR_DAY_HOURS
 } from '../js/lunar-engine.js';
 import { CAMERA_PRESETS, resolveLabelCollisions } from '../js/projection3d.js';
 import { plainFallbackFromTex, tokenizeCanvasMath } from '../js/math-render.js';
+import { getNodeChartFooterLayout } from '../js/charts.js';
 import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from '../js/missions.js';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -386,14 +389,87 @@ test('index.html enforces astronomy category, hidden nightVisionBtn, and require
   }
 });
 
-test('sw.js sets CACHE_NAME lunar-phases-v6, precaches moon-texture.jpg, ignores search, and caches KaTeX 0.19.1', () => {
+test('sw.js sets CACHE_NAME lunar-phases-v7, precaches moon-texture.jpg, ignores search, and caches KaTeX 0.19.1', () => {
   const sw = readText('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'lunar-phases-v6'"));
+  assert.ok(sw.includes("CACHE_NAME = 'lunar-phases-v7'"));
   assert.ok(sw.includes("'./assets/moon-texture.jpg'"));
   assert.ok(sw.includes('{ ignoreSearch: true }'));
   assert.ok(sw.includes('katex@0.19.1'));
   assert.ok(sw.includes('katex.min.css'));
   assert.ok(sw.includes('katex.min.js'));
+});
+
+test('v7: computeTidalEllipsoidAxes yields Prolate Spheroid at Spring/King and Triaxial at Neap', () => {
+  const earthR = 32;
+  const king = computeTidalEllipsoidAxes(180, PERIGEE_KM, earthR);
+  const spring = computeTidalEllipsoidAxes(180, MEAN_DISTANCE_KM, earthR);
+  const neap = computeTidalEllipsoidAxes(90, MEAN_DISTANCE_KM, earthR);
+
+  // Spring & King are exact Prolate Spheroids (b === c < a)
+  assert.equal(spring.isProlate, true);
+  assert.ok(Math.abs(spring.b - spring.c) < 1e-4 * earthR);
+  assert.equal(king.isProlate, true);
+  assert.ok(king.a > spring.a && spring.a > neap.a);
+
+  // Neap is Triaxial (a > b > c)
+  assert.equal(neap.isProlate, false);
+  assert.ok(neap.a > neap.b && neap.b > neap.c);
+
+  // Always wraps cleanly outside Earth surface
+  for (const e of [king, spring, neap]) {
+    assert.ok(e.c >= earthR * 1.035 - 1e-6);
+  }
+});
+
+test('v7: computeTrueScaleGeometry returns exact astronomical 1:1 proportions (30.17 Earth diameters)', () => {
+  const g = computeTrueScaleGeometry(300);
+  assert.ok(Math.abs(g.moonR / g.earthR - 1737.4 / 6371) < 1e-6);
+  assert.ok(Math.abs(g.moonR / g.earthR - 0.2727) < 0.001);
+  assert.ok(Math.abs(g.orbitR / (2 * g.earthR) - 30.168) < 0.01);
+  assert.equal(g.eccentricity, 0.0549);
+  assert.equal(g.inclinationDeg, 5.145);
+});
+
+test('v7: Zero-Idle-GPU on-demand rAF loop and backdrop-filter removal from floating chips', () => {
+  const appSrc = readText('js/app.js');
+  assert.ok(appSrc.includes('playing: false'));
+  assert.ok(appSrc.includes('cancelAnimationFrame'));
+  assert.ok(appSrc.includes('visibilitychange'));
+  assert.ok(appSrc.includes('ts - lastDrawTs < 15.5'));
+  assert.ok(appSrc.includes('nowTs - lastDomHudTs >= 80'));
+  assert.equal(/\}\s*requestAnimationFrame\(tick\);/.test(appSrc), false, 'Must NOT run unconditional rAF(tick) at init');
+
+  const css = readText('styles/main.css');
+  for (const sel of ['.lp-unified-toolbar', '.lp-checklist-card', '.lp-first-tip', '.lp-chip', '.lp-cam-btn']) {
+    const m = css.match(new RegExp(`\\${sel}\\s*\\{([^}]*)\\}`));
+    assert.ok(m, `Missing rule ${sel}`);
+    assert.equal(m[1].includes('backdrop-filter'), false, `${sel} must NOT use backdrop-filter`);
+  }
+});
+
+test('v7: Classroom split-screen (insetExpanded), trueScale UI, and Chart 2 footer fit', () => {
+  const appSrc = readText('js/app.js');
+  assert.ok(appSrc.includes('insetExpanded: false'));
+  assert.ok(appSrc.includes("e.key === 'm' || e.key === 'M'"));
+  assert.ok(appSrc.includes('getLastInsetHitBoxes'));
+
+  const renSrc = readText('js/canvas-renderer.js');
+  assert.ok(renSrc.includes('export function getLastInsetHitBoxes'));
+  assert.ok(renSrc.includes('export function drawMoonExpandedPanel'));
+  assert.ok(renSrc.includes('backdropCache'));
+
+  const html = readText('index.html');
+  assert.ok(html.includes('id="lpTrueScaleChip"'));
+  assert.ok(html.includes('id="chkLayerTrueScale"'));
+  assert.ok(html.includes('./styles/main.css?v=7'));
+  assert.ok(html.includes('./js/app.js?v=7'));
+
+  const approxMeasure = (str, fs) => str.length * fs * 0.52;
+  const wide = getNodeChartFooterLayout(480, approxMeasure);
+  const narrow = getNodeChartFooterLayout(220, approxMeasure);
+  assert.equal(wide.lines.length, 1);
+  assert.ok(wide.lines.every((ln) => approxMeasure(ln, wide.fontSize) <= 480));
+  assert.ok(narrow.lines.every((ln) => approxMeasure(ln, narrow.fontSize) <= 220));
 });
 
 test('v6: Moon shadow cone length is phase-invariant across psi = 69° -> 111° with zero jump', () => {
@@ -467,8 +543,8 @@ test('v6: UI, CSS [hidden], math-render save/restore, and manual orbitShape guar
   assert.ok(html.includes('id="lpTimeModeBtn"'));
   assert.ok(html.includes('id="lpChecklistToggleBtn"'));
   assert.ok(html.includes('กราฟความสว่าง • โหนด • น้ำขึ้น-ลง'));
-  assert.ok(html.includes('./styles/main.css?v=6'));
-  assert.ok(html.includes('./js/app.js?v=6'));
+  assert.ok(html.includes('./styles/main.css?v=7'));
+  assert.ok(html.includes('./js/app.js?v=7'));
 
   assert.equal(getVisualEccentricity(null), 0);
   assert.equal(getVisualEccentricity('custom'), 0);

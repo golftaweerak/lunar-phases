@@ -953,6 +953,66 @@ export function computeMoonShadowConeAtPhase(distanceKm, _elongationDeg, baseOrb
 }
 
 /**
+ * Exact 3D P2 equilibrium tidal ellipsoid semi-axes (a >= b >= c >= 1.035 * earthR).
+ * - Spring / King Tide (psi = 0° or 180°): hMid === hPole -> b === c < a (Prolate Spheroid).
+ * - Neap Tide (psi = 90° or 270°) & intermediate angles: a > b > c (Triaxial Ellipsoid).
+ */
+export function computeTidalEllipsoidAxes(elongationDeg, distanceKm, earthR) {
+  const d = clamp(distanceKm, 320000, 440000);
+  const fMoon = Math.pow(MEAN_DISTANCE_KM / d, 3);
+  const fSun = TIDAL_SUN_RATIO;
+  const psiRad = d2r(wrap360(elongationDeg));
+
+  const cx = fMoon * Math.cos(2 * psiRad) + fSun;
+  const sy = fMoon * Math.sin(2 * psiRad);
+  const amplitudeRel = Math.hypot(cx, sy);
+  const peakAngleDeg = wrap180(r2d(Math.atan2(sy, cx)) / 2);
+
+  // Exact zero-sum 3D P2 principal tidal potentials (hMax + hMid + hPole === 0)
+  const hMax = 0.25 * (fMoon + fSun) + 0.75 * amplitudeRel;
+  const hMid = 0.25 * (fMoon + fSun) - 0.75 * amplitudeRel;
+  const hPole = -0.5 * (fMoon + fSun);
+
+  const maxSpan = 2.58;
+  const maxBulgePx = earthR * 0.56;
+  const baseR = earthR * 1.035;
+
+  const a = baseR + maxBulgePx * Math.max(0, (hMax - hPole) / maxSpan);
+  const b = baseR + maxBulgePx * Math.max(0, (hMid - hPole) / maxSpan);
+  const c = baseR;
+
+  return {
+    a,
+    b,
+    c,
+    peakAngleDeg,
+    isProlate: Math.abs(b - c) < 1e-4 * earthR,
+    hMax,
+    hMid,
+    hPole
+  };
+}
+
+/**
+ * Exact 1:1 astronomical proportions for Earth-Moon orbit (30.17 Earth diameters).
+ */
+export function computeTrueScaleGeometry(orbitR) {
+  const earthR = orbitR * (EARTH_RADIUS_KM / MEAN_DISTANCE_KM);
+  const moonR = earthR * (MOON_RADIUS_KM / EARTH_RADIUS_KM);
+  const earthDiametersPerOrbit = MEAN_DISTANCE_KM / (2 * EARTH_RADIUS_KM);
+  const moonToEarthRatio = MOON_RADIUS_KM / EARTH_RADIUS_KM;
+  return {
+    orbitR,
+    earthR,
+    moonR,
+    earthDiametersPerOrbit,
+    moonToEarthRatio,
+    eccentricity: REAL_ORBIT_E,
+    inclinationDeg: ORBIT_INCLINATION_DEG
+  };
+}
+
+/**
  * Physically proportioned visual length and cross-section radii for Earth's
  * tapered Umbra cone (apex at 3.4 * orbitR, real ratio ~3.6x lunar orbit)
  * and diverging Penumbra cone.

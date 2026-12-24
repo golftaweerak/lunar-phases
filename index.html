@@ -14,7 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" integrity="sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG" crossorigin="anonymous">
   <link rel="stylesheet" href="./share/aurora-shell.css?v=7">
-  <link rel="stylesheet" href="./styles/main.css?v=6">
+  <link rel="stylesheet" href="./styles/main.css?v=7">
 </head>
 <body class="lp-immersive-tab">
   <header class="app-header gg-topbar">
@@ -241,6 +241,7 @@
               <button type="button" class="lp-chip is-active" data-layer-chip="nodePlane" aria-pressed="true">แนวโหนด 5.1°</button>
               <button type="button" class="lp-chip is-active" data-layer-chip="tidalFlag" aria-pressed="true">ธงหมุนพ้องคาบ</button>
               <button type="button" class="lp-chip" data-layer-chip="tidalBulge" aria-pressed="false">น้ำขึ้น-น้ำลง</button>
+              <button type="button" class="lp-chip" id="lpTrueScaleChip" data-true-scale-chip aria-pressed="false">สเกลจริง 1:1</button>
               <button type="button" class="lp-chip" id="lpLayersBtn" aria-expanded="false" aria-controls="lpLayersPopover">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
                 <span>ชั้นข้อมูล</span>
@@ -366,6 +367,7 @@
       <label class="lp-switch-row" for="chkLayerNodePlane"><span>แนวโหนด 5.1°</span><input type="checkbox" class="lp-toggle" id="chkLayerNodePlane" checked></label>
       <label class="lp-switch-row" for="chkLayerTidalFlag"><span>ธงหมุนพ้องคาบ</span><input type="checkbox" class="lp-toggle" id="chkLayerTidalFlag" checked></label>
       <label class="lp-switch-row" for="chkLayerTidalBulge"><span>น้ำขึ้น-น้ำลง</span><input type="checkbox" class="lp-toggle" id="chkLayerTidalBulge"></label>
+      <label class="lp-switch-row" for="chkLayerTrueScale"><span>สเกลจริง 1:1 (30 เท่าของโลก)</span><input type="checkbox" class="lp-toggle" id="chkLayerTrueScale"></label>
     </div>
   </div>
 
@@ -385,7 +387,7 @@
         <li><strong>น้ำขึ้น–น้ำลงวันละ 2 ครั้ง:</strong> แรงไทดัลแปรผันกับ <span data-latex="1/d^3">1/d³</span> สร้างกระเปาะน้ำ 2 ด้านตรงข้ามกัน ทำให้เกิดน้ำขึ้นทุก ~<span data-latex="12\text{ ชม. }25\text{ นาที}">12 ชม. 25 นาที</span> (น้ำเกิด: จันทร์ดับ/เพ็ญ, น้ำตาย: ขึ้น/แรม 8 ค่ำ)</li>
         <li><strong>Tidal Locking:</strong> ดวงจันทร์หมุนรอบตัวเองพ้องกับคาบโคจรรอบโลก ทำให้เราเห็นดวงจันทร์ด้านใกล้ด้านเดียวเสมอ</li>
       </ul>
-      <p><strong>คีย์ลัด:</strong> <code>Space</code> เล่น/หยุด • <code>1/2/3/4</code> สลับมุมกล้อง • <code>Esc</code> ปิดป๊อปโอเวอร์/แผงซ้าย</p>
+      <p><strong>คีย์ลัด:</strong> <code>Space</code> เล่น/หยุด • <code>1/2/3/4</code> สลับมุมกล้อง • <code>M</code> ขยาย/ย่อภาพดวงจันทร์สอนหน้าห้อง • <code>Esc</code> ปิดป๊อปโอเวอร์/ย่อภาพขยาย</p>
     </div>
     <div class="guide-dialog-footer">
       <form method="dialog"><button type="submit" class="lp-btn-primary" autofocus>เข้าใจแล้ว</button></form>
@@ -397,7 +399,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" integrity="sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE" crossorigin="anonymous"></script>
   <script type="module">
     import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js';
-    import { initLunarPhasesApp } from './js/app.js?v=6';
+    import { initLunarPhasesApp } from './js/app.js?v=7';
     initLunarPhasesApp({ initAuroraSidebar, toggleColorMode });
   </script>
 </body>

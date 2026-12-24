@@ -19,7 +19,7 @@ import {
   computeDailyTideCurve
 } from './lunar-engine.js';
 import { CAMERA_PRESETS } from './projection3d.js';
-import { renderLunarStage, setMoonTextureLoadCallback } from './canvas-renderer.js';
+import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js';
 import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js';
 import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js';
 import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js';
@@ -64,6 +64,8 @@ const DEFAULT_STATE = {
   playing: false,
   speedIdx: 1,
   timeMode: 'orbit',
+  insetExpanded: false,
+  trueScale: false,
   activeMissionId: '',
   layers: {
     sunShadow: true,
@@ -142,6 +144,7 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
   // Theme button
   document.getElementById('ggColorModeBtn')?.addEventListener('click', () => {
     if (typeof toggleColorMode === 'function') toggleColorMode();
+    invalidateLayoutCache();
     drawCurrent();
   });
 
@@ -226,7 +229,40 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
 
   // Bidirectional sync for quick-layer chips & popover switches
   function syncLayerUI() {
-    for (const meta of LAYER_META) {
+    const getMaxZoom = () => (state.trueScale ? 6.0 : 2.1);
+
+  function syncTrueScaleUI() {
+    const active = Boolean(state.trueScale);
+    const chip = document.getElementById('lpTrueScaleChip');
+    if (chip) {
+      chip.classList.toggle('is-active', active);
+      chip.setAttribute('aria-pressed', String(active));
+    }
+    const chk = document.getElementById('chkLayerTrueScale');
+    if (chk) chk.checked = active;
+  }
+
+  function setTrueScale(next) {
+    state.trueScale = Boolean(next);
+    if (!state.trueScale && camera.zoom > 2.1) {
+      camera.zoom = 2.1;
+    }
+    syncTrueScaleUI();
+    invalidateLayoutCache();
+    drawCurrent();
+    showToast(state.trueScale ? 'เปิดสเกลจริง 1:1 (ระยะห่าง ≈ 30.2 เท่าของโลก)' : 'กลับสู่สเกลการเรียนรู้');
+  }
+
+  document.getElementById('lpTrueScaleChip')?.addEventListener('click', () => setTrueScale(!state.trueScale));
+  document.getElementById('chkLayerTrueScale')?.addEventListener('change', (e) => setTrueScale(e.target.checked));
+
+  function setInsetExpanded(next) {
+    state.insetExpanded = Boolean(next);
+    invalidateLayoutCache();
+    drawCurrent();
+  }
+
+  for (const meta of LAYER_META) {
       const active = Boolean(state.layers[meta.key]);
       const chk = document.getElementById(meta.checkboxId);
       if (chk) chk.checked = active;
@@ -236,6 +272,39 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
         chip.setAttribute('aria-pressed', String(active));
       }
     }
+  }
+
+  const getMaxZoom = () => (state.trueScale ? 6.0 : 2.1);
+
+  function syncTrueScaleUI() {
+    const active = Boolean(state.trueScale);
+    const chip = document.getElementById('lpTrueScaleChip');
+    if (chip) {
+      chip.classList.toggle('is-active', active);
+      chip.setAttribute('aria-pressed', String(active));
+    }
+    const chk = document.getElementById('chkLayerTrueScale');
+    if (chk) chk.checked = active;
+  }
+
+  function setTrueScale(next) {
+    state.trueScale = Boolean(next);
+    if (!state.trueScale && camera.zoom > 2.1) {
+      camera.zoom = 2.1;
+    }
+    syncTrueScaleUI();
+    invalidateLayoutCache();
+    drawCurrent();
+    showToast(state.trueScale ? 'เปิดสเกลจริง 1:1 (ระยะห่าง ≈ 30.2 เท่าของโลก)' : 'กลับสู่สเกลการเรียนรู้');
+  }
+
+  document.getElementById('lpTrueScaleChip')?.addEventListener('click', () => setTrueScale(!state.trueScale));
+  document.getElementById('chkLayerTrueScale')?.addEventListener('change', (e) => setTrueScale(e.target.checked));
+
+  function setInsetExpanded(next) {
+    state.insetExpanded = Boolean(next);
+    invalidateLayoutCache();
+    drawCurrent();
   }
 
   for (const meta of LAYER_META) {
@@ -297,10 +366,14 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     }
 
     if (tabKey === 'stage') {
+      invalidateLayoutCache();
       requestAnimationFrame(() => drawCurrent());
+      if (state.playing) startAnimationLoop();
     } else if (tabKey === 'charts') {
+      stopAnimationLoop();
       requestAnimationFrame(() => drawCharts());
     } else if (tabKey === 'missions') {
+      stopAnimationLoop();
       renderStaticMath(document.getElementById('panelMissions'));
     }
   }
@@ -458,12 +531,14 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     listEl.hidden = willCollapse;
     toggleBtn.textContent = willCollapse ? 'กาง' : 'ย่อ';
     toggleBtn.setAttribute('aria-expanded', String(!willCollapse));
+    invalidateLayoutCache();
     drawCurrent();
   });
 
   document.getElementById('lpChecklistCloseBtn')?.addEventListener('click', () => {
     state.activeMissionId = '';
     if (missionSelect) missionSelect.value = '';
+    invalidateLayoutCache();
     drawCurrent();
   });
 
@@ -579,6 +654,11 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     if (playIcon) playIcon.hidden = playing;
     if (pauseIcon) pauseIcon.hidden = !playing;
     if (playLabel) playLabel.textContent = playing ? 'หยุด' : 'เล่น';
+    if (playing && state.activeTab === 'stage' && !document.hidden) {
+      startAnimationLoop();
+    } else {
+      stopAnimationLoop();
+    }
   }
   playBtn?.addEventListener('click', () => setPlaying(!state.playing));
 
@@ -601,20 +681,24 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
       tidalLocked: true,
       showSiderealCompare: false,
       timeMode: 'orbit',
+      insetExpanded: false,
+      trueScale: false,
       layers: { ...DEFAULT_STATE.layers }
     });
     syncLayerUI();
     syncTimeModeUI();
+    syncTrueScaleUI();
+    invalidateLayoutCache();
     setCameraPreset('3d');
     showToast('รีเซ็ตค่าเริ่มต้นแล้ว');
   });
 
   document.getElementById('lpZoomInBtn')?.addEventListener('click', () => {
-    camera.zoom = Math.min(2.1, camera.zoom + 0.14);
+    camera.zoom = Math.min(getMaxZoom(), camera.zoom + (state.trueScale ? 0.35 : 0.14));
     drawCurrent();
   });
   document.getElementById('lpZoomOutBtn')?.addEventListener('click', () => {
-    camera.zoom = Math.max(0.58, camera.zoom - 0.14);
+    camera.zoom = Math.max(0.58, camera.zoom - (state.trueScale ? 0.35 : 0.14));
     drawCurrent();
   });
 
@@ -691,8 +775,20 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     }
   }
 
-  // Canvas draw functions
-  function getLayoutOpts(width) {
+  // Cached layout metrics (Zero getBoundingClientRect() during animation frames!)
+  let cachedMetrics = null;
+  let lastDomHudTs = 0;
+
+  function invalidateLayoutCache() {
+    cachedMetrics = null;
+  }
+
+  function getCachedLayoutMetrics() {
+    if (cachedMetrics) return cachedMetrics;
+    const rect = canvas ? canvas.getBoundingClientRect() : null;
+    const width = Math.max(240, Math.round((rect && rect.width) || window.innerWidth));
+    const height = Math.max(240, Math.round((rect && rect.height) || window.innerHeight));
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
     const isDesktop = width >= 1100 && window.innerHeight >= 600;
     const sidebarEl = document.getElementById('controlPanel');
     const sidebarOpen = width >= 1024 && Boolean(sidebarEl && sidebarEl.classList.contains('is-open'));
@@ -706,16 +802,16 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     const overlays = document.querySelector('.lp-stage-overlays');
     const topSafe = overlays ? Math.max(86, overlays.getBoundingClientRect().height + 10) : 98;
     const bottomSafe = isDesktop ? 82 : 144;
-    return {
-      leftOffset,
-      topSafe,
-      bottomSafe,
-      isDark
+    cachedMetrics = {
+      width,
+      height,
+      dpr,
+      layoutOpts: { leftOffset, topSafe, bottomSafe, isDark, dpr }
     };
+    return cachedMetrics;
   }
 
-  function drawCurrent() {
-    const solved = solveLunarState(state);
+  function updateDomHud(solved) {
     syncControlsFromState(solved);
 
     const hudSummary = document.getElementById('lpHudSummary');
@@ -739,6 +835,15 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     if (detPop && !detPop.hidden) {
       renderDetailsContent(solved);
     }
+  }
+
+  function drawCurrent({ fromAnimation = false, nowTs = performance.now() } = {}) {
+    const solved = solveLunarState(state);
+
+    if (!fromAnimation || nowTs - lastDomHudTs >= 80) {
+      lastDomHudTs = nowTs;
+      updateDomHud(solved);
+    }
 
     if (state.activeTab === 'charts') {
       drawCharts(solved);
@@ -746,17 +851,15 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     }
 
     if (!canvas || !ctx) return;
-    const rect = canvas.getBoundingClientRect();
-    const width = Math.max(240, Math.round(rect.width || window.innerWidth));
-    const height = Math.max(240, Math.round(rect.height || window.innerHeight));
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-
-    if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
+    const m = getCachedLayoutMetrics();
+    const targetW = Math.round(m.width * m.dpr);
+    const targetH = Math.round(m.height * m.dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
     }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    renderLunarStage(ctx, width, height, state, solved, camera, getLayoutOpts(width));
+    ctx.setTransform(m.dpr, 0, 0, m.dpr, 0, 0);
+    renderLunarStage(ctx, m.width, m.height, state, solved, camera, m.layoutOpts);
   }
 
   function drawCharts(solved = solveLunarState(state)) {
@@ -781,14 +884,23 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     const activePointers = new Map();
     let lastPinchDist = null;
     let dragging = false;
+    let pointerDownPos = null;
+    let movedDist = 0;
     let lastX = 0;
     let lastY = 0;
+    let canvasOrigin = { x: 0, y: 0 };
+
+    const hitInRect = (px, py, r) => Boolean(r && px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h);
 
     canvas.addEventListener('pointerdown', (e) => {
       canvas.setPointerCapture?.(e.pointerId);
+      const rect = canvas.getBoundingClientRect();
+      canvasOrigin = { x: rect.left, y: rect.top };
       activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (activePointers.size === 1) {
         dragging = true;
+        pointerDownPos = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+        movedDist = 0;
         lastX = e.clientX;
         lastY = e.clientY;
         canvas.classList.add('is-dragging');
@@ -799,14 +911,23 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     });
 
     canvas.addEventListener('pointermove', (e) => {
-      if (!activePointers.has(e.pointerId)) return;
+      if (!activePointers.has(e.pointerId)) {
+        // Hover cursor feedback over Inset expand/collapse button
+        const rect = canvas.getBoundingClientRect();
+        const lx = e.clientX - rect.left;
+        const ly = e.clientY - rect.top;
+        const hb = getLastInsetHitBoxes();
+        const overBtn = hitInRect(lx, ly, hb.toggleBtn) || (!hb.expanded && hitInRect(lx, ly, hb.card));
+        canvas.style.cursor = overBtn ? 'pointer' : '';
+        return;
+      }
       activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
       if (activePointers.size === 2) {
         const pts = [...activePointers.values()];
         const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
         if (lastPinchDist && lastPinchDist > 8) {
-          camera.zoom = Math.max(0.58, Math.min(2.1, camera.zoom * (dist / lastPinchDist)));
+          camera.zoom = Math.max(0.58, Math.min(getMaxZoom(), camera.zoom * (dist / lastPinchDist)));
           drawCurrent();
         }
         lastPinchDist = dist;
@@ -816,6 +937,7 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
       if (!dragging) return;
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
+      movedDist += Math.hypot(dx, dy);
       lastX = e.clientX;
       lastY = e.clientY;
       camera.yawDeg = (camera.yawDeg + dx * 0.45) % 360;
@@ -824,10 +946,20 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     });
 
     const endPtr = (e) => {
+      const wasSingleTap = dragging && activePointers.size === 1 && movedDist < 6 && pointerDownPos;
+      if (wasSingleTap) {
+        const lx = e.clientX - canvasOrigin.x;
+        const ly = e.clientY - canvasOrigin.y;
+        const hb = getLastInsetHitBoxes();
+        if (hitInRect(lx, ly, hb.toggleBtn) || (!hb.expanded && hitInRect(lx, ly, hb.card))) {
+          setInsetExpanded(!state.insetExpanded);
+        }
+      }
       activePointers.delete(e.pointerId);
       if (activePointers.size < 2) lastPinchDist = null;
       if (activePointers.size === 0) {
         dragging = false;
+        pointerDownPos = null;
         canvas.classList.remove('is-dragging');
       }
     };
@@ -836,8 +968,9 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
 
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
-      const delta = e.deltaY > 0 ? -0.08 : 0.08;
-      camera.zoom = Math.max(0.58, Math.min(2.1, camera.zoom + delta));
+      const step = state.trueScale ? 0.22 : 0.08;
+      const delta = e.deltaY > 0 ? -step : step;
+      camera.zoom = Math.max(0.58, Math.min(getMaxZoom(), camera.zoom + delta));
       drawCurrent();
     }, { passive: false });
   }
@@ -857,43 +990,80 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
       setCameraPreset('north');
     } else if (e.key === '4') {
       setCameraPreset('horizon');
+    } else if (e.key === 'm' || e.key === 'M') {
+      setInsetExpanded(!state.insetExpanded);
     } else if (e.key === 'Escape') {
+      if (state.insetExpanded) setInsetExpanded(false);
       closeAllPopovers();
     }
   });
 
-  // Resize & sidebar transition redraws
+  // Resize & sidebar transition redraws (invalidate cached layout metrics)
+  const handleLayoutChange = () => {
+    invalidateLayoutCache();
+    drawCurrent();
+  };
   const ro = typeof ResizeObserver === 'function'
-    ? new ResizeObserver(() => drawCurrent())
+    ? new ResizeObserver(handleLayoutChange)
     : null;
   if (ro && canvas?.parentElement) ro.observe(canvas.parentElement);
-  window.addEventListener('resize', () => drawCurrent());
-  document.getElementById('controlPanel')?.addEventListener('transitionend', () => drawCurrent());
+  window.addEventListener('resize', handleLayoutChange);
+  document.getElementById('controlPanel')?.addEventListener('transitionend', handleLayoutChange);
   document.getElementById('ggSidebarToggleBtn')?.addEventListener('click', () => {
-    setTimeout(() => drawCurrent(), 40);
-    setTimeout(() => drawCurrent(), 300);
+    setTimeout(handleLayoutChange, 40);
+    setTimeout(handleLayoutChange, 300);
   });
 
-  // Animation loop
-  let lastTs = performance.now();
+  // Zero-Idle-GPU On-Demand Animation Loop (runs ONLY when state.playing && stage && visible)
+  let animRafId = 0;
+  let lastTs = 0;
+  let lastDrawTs = 0;
+
+  function stopAnimationLoop() {
+    if (animRafId) {
+      cancelAnimationFrame(animRafId);
+      animRafId = 0;
+    }
+  }
+
+  function startAnimationLoop() {
+    if (animRafId || !state.playing || state.activeTab !== 'stage' || document.hidden) return;
+    lastTs = performance.now();
+    lastDrawTs = 0;
+    animRafId = requestAnimationFrame(tick);
+  }
+
   function tick(ts) {
+    animRafId = 0;
+    if (!state.playing || state.activeTab !== 'stage' || document.hidden) return;
+    if (lastDrawTs > 0 && ts - lastDrawTs < 15.5) {
+      animRafId = requestAnimationFrame(tick);
+      return;
+    }
     const dt = Math.min(0.08, Math.max(0, (ts - lastTs) / 1000));
     lastTs = ts;
-    if (state.playing) {
-      if (state.timeMode === 'day') {
-        const dHours = dt * 2.4 * SPEEDS[state.speedIdx];
-        state.localTimeHours = wrap24(state.localTimeHours + dHours);
-        state.elongationDeg = wrap360(state.elongationDeg + (dHours / 24) * (360 / SYNODIC_MONTH_DAYS));
-      } else {
-        const solvedNow = solveLunarState(state);
-        const rateDegPerSec = 14 * SPEEDS[state.speedIdx] * solvedNow.keplerSpeedFactor;
-        state.elongationDeg = wrap360(state.elongationDeg + dt * rateDegPerSec);
-      }
-      drawCurrent();
+    lastDrawTs = ts;
+
+    if (state.timeMode === 'day') {
+      const dHours = dt * 2.4 * SPEEDS[state.speedIdx];
+      state.localTimeHours = wrap24(state.localTimeHours + dHours);
+      state.elongationDeg = wrap360(state.elongationDeg + (dHours / 24) * (360 / SYNODIC_MONTH_DAYS));
+    } else {
+      const solvedNow = solveLunarState(state);
+      const rateDegPerSec = 14 * SPEEDS[state.speedIdx] * solvedNow.keplerSpeedFactor;
+      state.elongationDeg = wrap360(state.elongationDeg + dt * rateDegPerSec);
     }
-    requestAnimationFrame(tick);
+    drawCurrent({ fromAnimation: true, nowTs: ts });
+    animRafId = requestAnimationFrame(tick);
   }
-  requestAnimationFrame(tick);
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      stopAnimationLoop();
+    } else if (state.playing && state.activeTab === 'stage') {
+      startAnimationLoop();
+    }
+  });
 
   // KaTeX delayed load refresh
   window.addEventListener('load', () => {
@@ -910,10 +1080,11 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     });
   }
 
-  // Initial render
+  // Initial render (NO unconditional rAF loop — 0% idle GPU!)
   setMoonTextureLoadCallback(() => drawCurrent());
   syncLayerUI();
   syncTimeModeUI();
+  syncTrueScaleUI();
   renderStaticMath(document);
   renderMissionsAndProblems();
   drawCurrent();
