@@ -215,10 +215,10 @@ export function measureMathTokens(ctx, tokens, basePx = 11, baseWeight = '600', 
   return width;
 }
 
-export function drawMathTokens(ctx, tokens, cx, cy, color, basePx = 11, baseWeight = '600', baseFamily = 'Sarabun, sans-serif') {
+export function drawMathTokens(ctx, tokens, cx, cy, color, basePx = 11, baseWeight = '600', baseFamily = 'Sarabun, sans-serif', align = 'center') {
   ctx.save();
   const totalW = measureMathTokens(ctx, tokens, basePx, baseWeight, baseFamily);
-  let x = cx - totalW / 2;
+  let x = align === 'left' ? cx : (align === 'right' ? cx - totalW : cx - totalW / 2);
   ctx.fillStyle = color;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';

@@ -150,7 +150,7 @@ const EARTH_CITIES_3D = [
 ];
 
 let backdropCache = { canvas: null, width: 0, height: 0, dpr: 0, isDark: null };
-let lastInsetHitBoxes = { expanded: false, toggleBtn: null, card: null };
+let lastInsetHitBoxes = { mode: 'pill', expanded: false, isCompactViewport: false, toggleBtn: null, collapseBtn: null, card: null };
 
 export function getLastInsetHitBoxes() {
   return lastInsetHitBoxes;
@@ -1041,22 +1041,24 @@ function drawTidalEllipsoidFront(ctx, proj, earthR, solved, isDark, isTrueScale 
   ctx.restore();
 }
 
-function drawEarthAndObserver(ctx, proj, earthR, solved, showHorizonDisc, pitchDeg, isNorthView, labelQueue, isDark, isTrueScale = false) {
+function drawEarthAndObserver(ctx, proj, earthR, solved, showHorizonDisc, pitchDeg, isNorthView, labelQueue, isDark, isTrueScale = false, isNarrowCanvas = false, zoom = 1) {
   // Subtle North Ecliptic Pole axis (hide in top-down North view for clean clarity)
   if (pitchDeg <= 72 && !isNorthView) {
     drawLine3D(ctx, proj, { x: 0, y: -earthR * 1.6, z: 0 }, { x: 0, y: earthR * 1.9, z: 0 }, isDark ? 'rgba(125, 211, 252, 0.48)' : 'rgba(2, 132, 199, 0.48)', 1.4, [4, 3]);
-    queueLabel3D(labelQueue, proj, { x: 0, y: earthR * 2.25, z: 0 }, 'ขั้วเหนือสุริยวิถี', {
-      bg: isDark ? 'rgba(2, 132, 199, 0.72)' : 'rgba(224, 242, 254, 0.96)',
-      border: isDark ? 'rgba(125, 211, 252, 0.65)' : 'rgba(2, 132, 199, 0.5)',
-      color: isDark ? '#e0f2fe' : '#0369a1',
-      fontSize: 9.2,
-      padX: 5.5,
-      padY: 1.5
-    });
+    if (!isNarrowCanvas || zoom >= 1.25) {
+      queueLabel3D(labelQueue, proj, { x: 0, y: earthR * 2.25, z: 0 }, 'ขั้วเหนือสุริยวิถี', {
+        bg: isDark ? 'rgba(2, 132, 199, 0.72)' : 'rgba(224, 242, 254, 0.96)',
+        border: isDark ? 'rgba(125, 211, 252, 0.65)' : 'rgba(2, 132, 199, 0.5)',
+        color: isDark ? '#e0f2fe' : '#0369a1',
+        fontSize: 9.2,
+        padX: 5.5,
+        padY: 1.5
+      });
+    }
   }
 
-  // Only show the 4 equatorial clock labels when pitchDeg >= 32 (avoid side-view pileup!)
-  if (pitchDeg >= 32) {
+  // Only show the 4 equatorial clock labels when pitchDeg >= 32 (and zoomed in on narrow phones)
+  if (pitchDeg >= 32 && (!isNarrowCanvas || zoom >= 1.35)) {
     const clockR = earthR * 1.54;
     for (const ck of [
       { h: 12, label: '12:00' },
@@ -1296,14 +1298,192 @@ function drawExpandToggleGlyph(ctx, x, y, size, expanded, isDark) {
   ctx.restore();
 }
 
+function drawCollapseGlyph(ctx, x, y, size, isDark) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x, y, size, size, 6);
+  ctx.fillStyle = isDark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(15, 23, 42, 0.08)';
+  ctx.fill();
+  ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.42)' : 'rgba(15, 23, 42, 0.24)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  const pad = size * 0.28;
+  ctx.strokeStyle = isDark ? '#cbd5e1' : '#334155';
+  ctx.lineWidth = 1.65;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x + pad, y + size / 2);
+  ctx.lineTo(x + size - pad, y + size / 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Pure geometry layout helper for the corner Moon preview (Compact Moon Pill vs Desktop Card).
+ */
+export function computeInsetLayout(width, height, layoutOpts = {}, insetState = {}) {
+  const leftOff = layoutOpts.leftOffset || 0;
+  const topSafe = layoutOpts.topSafe || 58;
+  const bottomSafe = layoutOpts.bottomSafe || 84;
+  const isCompactViewport = width < 768 || height < 540;
+  const useMiniPill = isCompactViewport || Boolean(insetState.insetCollapsed);
+  const corner = isCompactViewport ? 'br' : (insetState.insetCorner || 'br');
+  const isLeft = corner === 'bl' || corner === 'tl';
+  const isTop = corner === 'tl' || corner === 'tr';
+
+  if (useMiniPill) {
+    const w = clamp(Math.min(158, width - 20), 144, 164);
+    const h = 46;
+    const moonR = 16;
+    const rawX = isLeft ? leftOff + 10 : width - w - 10;
+    const rawY = isTop ? topSafe + 6 : height - bottomSafe - h - 6;
+    const x = clamp(rawX, leftOff + 8, Math.max(leftOff + 8, width - w - 8));
+    const y = clamp(rawY, topSafe + 4, Math.max(topSafe + 4, height - bottomSafe - h - 4));
+    return {
+      mode: 'pill',
+      isCompactViewport,
+      corner,
+      x,
+      y,
+      w,
+      h,
+      moonR,
+      visible: y >= topSafe
+    };
+  }
+
+  const w = 192;
+  const h = 216;
+  const baseDiscR = 40;
+  const rawX = isLeft ? leftOff + 14 : width - w - 14;
+  const rawY = isTop ? topSafe + 8 : height - bottomSafe - h - 10;
+  const x = clamp(rawX, leftOff + 10, Math.max(leftOff + 10, width - w - 10));
+  const y = clamp(rawY, topSafe + 6, Math.max(topSafe + 6, height - bottomSafe - h - 6));
+  return {
+    mode: 'card',
+    isCompactViewport,
+    corner,
+    x,
+    y,
+    w,
+    h,
+    baseDiscR,
+    visible: y >= topSafe
+  };
+}
+
+/**
+ * Pure geometry layout helper for the expanded Moon split-sheet / projector panel.
+ * Automatically switches to a non-overlapping 2-column horizontal layout on short heights (< 340px).
+ */
+export function computeExpandedPanelLayout(rect, isHorizonMode = false) {
+  const { x, y, w, h } = rect;
+  const useTwoCol = h < 340 || (w > h * 1.15 && h < 420);
+
+  if (useTwoCol) {
+    const headerH = 34;
+    const btn = { x: x + w - 74, y: y + 5, w: 64, h: 24 };
+    const bodyTop = y + headerH + 4;
+    const bodyBottom = y + h - 8;
+    const bodyH = Math.max(68, bodyBottom - bodyTop);
+    const leftColW = Math.min(Math.max(118, w * 0.44), bodyH + 44);
+    const labelVPad = 14;
+    const labelHPad = 15;
+    const maxRByH = (bodyH - labelVPad * 2) / (2 * 1.12);
+    const maxRByW = (leftColW - 10 - labelHPad * 2) / (2 * 1.12);
+    const baseDiscR = clamp(Math.min(maxRByH, maxRByW), 22, 88);
+    const ringR = baseDiscR * 1.12;
+    const moonCx = x + 10 + (leftColW - 10) / 2;
+    const moonCy = bodyTop + bodyH / 2;
+    const moonBox = {
+      left: moonCx - ringR - 12,
+      right: moonCx + ringR + 12,
+      top: moonCy - ringR - 12,
+      bottom: moonCy + ringR + 12
+    };
+    const infoX = Math.max(x + leftColW + 8, moonBox.right + 8);
+    const infoW = Math.max(100, x + w - 12 - infoX);
+    const lineStep = Math.min(24, Math.max(16, (bodyH - 12) / 5));
+    const blockH = lineStep * 4.4;
+    const infoStartY = bodyTop + Math.max(8, (bodyH - blockH) / 2);
+    const lineYs = [0, 1, 2, 3, 4].map((i) => infoStartY + i * lineStep);
+    const infoBox = {
+      left: infoX,
+      right: infoX + infoW,
+      top: lineYs[0] - 8,
+      bottom: lineYs[4] + 8
+    };
+    return {
+      layout: 'two-column',
+      isHorizonMode,
+      headerH,
+      btn,
+      baseDiscR,
+      ringR,
+      moonCx,
+      moonCy,
+      moonBox,
+      infoX,
+      infoW,
+      lineYs,
+      infoBox,
+      bodyTop,
+      bodyBottom
+    };
+  }
+
+  const headerH = 44;
+  const btn = { x: x + w - 88, y: y + 10, w: 74, h: 28 };
+  const infoAreaH = Math.min(134, Math.max(106, h * 0.26));
+  const availH = Math.max(90, h - headerH - infoAreaH - 8);
+  const maxRByH = (availH - 36) / (2 * 1.12);
+  const maxRByW = (w - 86) / (2 * 1.12);
+  const baseDiscR = clamp(Math.min(maxRByH, maxRByW), 40, 156);
+  const ringR = baseDiscR * 1.12 + 8;
+  const moonCx = x + w / 2;
+  const moonCy = y + headerH + availH * 0.50;
+  const moonBox = {
+    left: moonCx - ringR - 14,
+    right: moonCx + ringR + 14,
+    top: moonCy - ringR - 12,
+    bottom: moonCy + ringR + 12
+  };
+  const baseInfoY = y + h - infoAreaH + 8;
+  const lineYs = [baseInfoY + 14, baseInfoY + 42, baseInfoY + 68, baseInfoY + 90, baseInfoY + 108];
+  const infoBox = {
+    left: x + 14,
+    right: x + w - 14,
+    top: baseInfoY,
+    bottom: Math.min(y + h - 6, baseInfoY + 116)
+  };
+  return {
+    layout: 'vertical',
+    isHorizonMode,
+    headerH,
+    btn,
+    baseDiscR,
+    ringR,
+    moonCx,
+    moonCy,
+    moonBox,
+    infoX: x + 14,
+    infoW: w - 28,
+    lineYs,
+    infoBox,
+    infoAreaH
+  };
+}
+
 export function drawMoonExpandedPanel(ctx, rect, solved, isDark, isHorizonMode = false) {
   const { x, y, w, h } = rect;
-  const cx = x + w / 2;
+  const lay = computeExpandedPanelLayout(rect, isHorizonMode);
+  const isTwoCol = lay.layout === 'two-column';
 
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(x, y, w, h, 20);
-  ctx.fillStyle = isDark ? 'rgba(6, 13, 28, 0.92)' : 'rgba(255, 255, 255, 0.94)';
+  ctx.roundRect(x, y, w, h, isTwoCol ? 16 : 20);
+  ctx.fillStyle = isDark ? 'rgba(6, 13, 28, 0.94)' : 'rgba(255, 255, 255, 0.95)';
   ctx.fill();
   ctx.strokeStyle = solved.eclipse.isEclipse
     ? (solved.eclipse.isLunar ? 'rgba(251, 146, 60, 0.72)' : 'rgba(250, 204, 21, 0.78)')
@@ -1312,17 +1492,16 @@ export function drawMoonExpandedPanel(ctx, rect, solved, isDark, isHorizonMode =
   ctx.stroke();
 
   // Header & Collapse Button
-  const titleText = solved.eclipse.isEclipse ? solved.eclipse.nameTh : 'ภาพขยายจากผู้สังเกตบนโลก';
+  const titleText = solved.eclipse.isEclipse
+    ? solved.eclipse.nameTh
+    : (isTwoCol ? 'ภาพจากโลก' : 'ภาพขยายจากผู้สังเกตบนโลก');
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.font = `700 ${w < 340 ? 13 : 16}px Kanit, Sarabun, sans-serif`;
+  ctx.font = `700 ${isTwoCol ? 12 : (w < 340 ? 13 : 16)}px Kanit, Sarabun, sans-serif`;
   ctx.fillStyle = isDark ? '#e0f2fe' : '#0f172a';
-  ctx.fillText(titleText, x + 18, y + 26);
+  ctx.fillText(titleText, x + 14, y + lay.headerH / 2 + 1);
 
-  const btnW = 74;
-  const btnH = 28;
-  const btnX = x + w - btnW - 14;
-  const btnY = y + 12;
+  const { x: btnX, y: btnY, w: btnW, h: btnH } = lay.btn;
   ctx.beginPath();
   ctx.roundRect(btnX, btnY, btnW, btnH, 999);
   ctx.fillStyle = isDark ? 'rgba(14, 165, 233, 0.22)' : 'rgba(2, 132, 199, 0.12)';
@@ -1331,24 +1510,25 @@ export function drawMoonExpandedPanel(ctx, rect, solved, isDark, isHorizonMode =
   ctx.lineWidth = 1;
   ctx.stroke();
   ctx.textAlign = 'center';
-  ctx.font = '600 11.5px Sarabun, sans-serif';
+  ctx.font = `600 ${isTwoCol ? 10.5 : 11.5}px Sarabun, sans-serif`;
   ctx.fillStyle = isDark ? '#bae6fd' : '#0369a1';
-  ctx.fillText('ย่อ (M)', btnX + btnW / 2, btnY + btnH / 2 + 0.5);
+  ctx.fillText(isTwoCol ? 'ย่อ' : 'ย่อ (M)', btnX + btnW / 2, btnY + btnH / 2 + 0.5);
 
   lastInsetHitBoxes = {
+    mode: 'expanded',
     expanded: true,
+    isCompactViewport: isTwoCol,
     toggleBtn: { x: btnX - 4, y: btnY - 4, w: btnW + 8, h: btnH + 8 },
+    collapseBtn: null,
     card: null
   };
 
   // Giant NASA Moon disc with mean-apparent-size dashed reference ring
-  const infoAreaH = Math.min(138, Math.max(106, h * 0.28));
-  const availH = h - 54 - infoAreaH;
-  const baseDiscR = clamp(Math.min(w * 0.30, availH * 0.39), 52, 162);
   const sizeRatio = clamp(MEAN_DISTANCE_KM / solved.distanceKm, 0.90, 1.12);
-  const discR = baseDiscR * sizeRatio;
-  const discCy = y + 48 + availH * 0.50;
-  const ringR = Math.max(discR, baseDiscR) + 12;
+  const discR = lay.baseDiscR * sizeRatio;
+  const cx = lay.moonCx;
+  const discCy = lay.moonCy;
+  const ringR = lay.ringR;
 
   const psi = wrap360(solved.elongationDeg);
   const rotRad = isHorizonMode
@@ -1367,11 +1547,11 @@ export function drawMoonExpandedPanel(ctx, rect, solved, isDark, isHorizonMode =
   ctx.restore();
 
   if (moonSetBelow) {
-    const bw = Math.min(w - 28, 224);
-    const bh = 48;
+    const bw = isTwoCol ? Math.min(lay.ringR * 2.15, 160) : Math.min(w - 28, 224);
+    const bh = isTwoCol ? 38 : 48;
     ctx.save();
     ctx.beginPath();
-    ctx.roundRect(cx - bw / 2, discCy - bh / 2, bw, bh, 12);
+    ctx.roundRect(cx - bw / 2, discCy - bh / 2, bw, bh, 10);
     ctx.fillStyle = isDark ? 'rgba(8, 15, 32, 0.88)' : 'rgba(15, 23, 42, 0.86)';
     ctx.fill();
     ctx.strokeStyle = 'rgba(251, 113, 133, 0.65)';
@@ -1380,11 +1560,15 @@ export function drawMoonExpandedPanel(ctx, rect, solved, isDark, isHorizonMode =
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#fecdd3';
-    ctx.font = '700 12.5px Kanit, Sarabun, sans-serif';
-    ctx.fillText(`ดวงจันทร์ลับขอบฟ้า (Alt ${solved.sky.moon.altDeg.toFixed(0)}°)`, cx, discCy - 9);
+    ctx.font = `700 ${isTwoCol ? 9.5 : 12.5}px Kanit, Sarabun, sans-serif`;
+    ctx.fillText(
+      isTwoCol ? `ลับขอบฟ้า (${solved.sky.moon.altDeg.toFixed(0)}°)` : `ดวงจันทร์ลับขอบฟ้า (Alt ${solved.sky.moon.altDeg.toFixed(0)}°)`,
+      cx,
+      discCy - (isTwoCol ? 7 : 9)
+    );
     ctx.fillStyle = '#7dd3fc';
-    ctx.font = '600 11px Sarabun, sans-serif';
-    ctx.fillText(`ขึ้นเวลา ${solved.sky.riseText}`, cx, discCy + 11);
+    ctx.font = `600 ${isTwoCol ? 9.2 : 11}px Sarabun, sans-serif`;
+    ctx.fillText(`ขึ้นเวลา ${solved.sky.riseText}`, cx, discCy + (isTwoCol ? 8 : 11));
     ctx.restore();
   }
 
@@ -1394,27 +1578,28 @@ export function drawMoonExpandedPanel(ctx, rect, solved, isDark, isHorizonMode =
   ctx.strokeStyle = isDark ? 'rgba(251, 191, 36, 0.52)' : 'rgba(217, 119, 6, 0.48)';
   ctx.lineWidth = 1.25;
   ctx.beginPath();
-  ctx.arc(cx, discCy, baseDiscR, 0, Math.PI * 2);
+  ctx.arc(cx, discCy, lay.baseDiscR, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
 
   // Compass markers
   const compCol = isDark ? '#94a3b8' : '#475569';
   ctx.save();
-  ctx.font = `700 ${w < 340 ? 11 : 12.5}px Sarabun, sans-serif`;
+  ctx.font = `700 ${isTwoCol ? 9.5 : (w < 340 ? 11 : 12.5)}px Sarabun, sans-serif`;
   ctx.fillStyle = compCol;
   ctx.textBaseline = 'middle';
+  const compGap = isTwoCol ? 6 : 8;
   if (!isHorizonMode) {
     ctx.textAlign = 'center';
-    ctx.fillText('N', cx, discCy - ringR - 8);
-    ctx.fillText('S', cx, discCy + ringR + 8);
+    ctx.fillText('N', cx, discCy - ringR - compGap);
+    ctx.fillText('S', cx, discCy + ringR + compGap);
     ctx.textAlign = 'left';
-    ctx.fillText(w < 340 ? 'W' : 'W (ต.ต.)', cx + ringR + 8, discCy);
+    ctx.fillText(isTwoCol || w < 340 ? 'W' : 'W (ต.ต.)', cx + ringR + compGap, discCy);
     ctx.textAlign = 'right';
-    ctx.fillText(w < 340 ? 'E' : 'E (ต.อ.)', cx - ringR - 8, discCy);
+    ctx.fillText(isTwoCol || w < 340 ? 'E' : 'E (ต.อ.)', cx - ringR - compGap, discCy);
   } else {
     ctx.textAlign = 'center';
-    ctx.fillText('Z (เหนือศีรษะ)', cx, discCy - ringR - 8);
+    ctx.fillText(isTwoCol ? 'Z' : 'Z (เหนือศีรษะ)', cx, discCy - ringR - compGap);
   }
   ctx.restore();
 
@@ -1423,89 +1608,213 @@ export function drawMoonExpandedPanel(ctx, rect, solved, isDark, isHorizonMode =
   if (!moonSetBelow && !isSolarEclipse && psi > 5 && psi < 355 && Math.abs(psi - 180) > 5) {
     ctx.save();
     ctx.fillStyle = isDark ? '#fbbf24' : '#d97706';
-    ctx.font = `700 ${w < 340 ? 11 : 12.5}px Sarabun, sans-serif`;
+    ctx.font = `700 ${isTwoCol ? 10 : (w < 340 ? 11 : 12.5)}px Sarabun, sans-serif`;
     ctx.textBaseline = 'middle';
     if (!isHorizonMode) {
-      const sunY = Math.max(y + 54, discCy - ringR * 0.72);
-      if (psi < 180) {
-        ctx.textAlign = 'right';
-        ctx.fillText('← ☉ แสงอาทิตย์', x + w - 16, sunY);
+      if (isTwoCol) {
+        const sunY = lay.bodyTop + 9;
+        if (psi < 180) {
+          ctx.textAlign = 'right';
+          ctx.fillText('← ☉', lay.infoX - 10, sunY);
+        } else {
+          ctx.textAlign = 'left';
+          ctx.fillText('☉ →', x + 12, sunY);
+        }
       } else {
-        ctx.textAlign = 'left';
-        ctx.fillText('☉ แสงอาทิตย์ →', x + 16, sunY);
+        const sunY = Math.max(y + 54, discCy - ringR * 0.72);
+        if (psi < 180) {
+          ctx.textAlign = 'right';
+          ctx.fillText('← ☉ แสงอาทิตย์', x + w - 16, sunY);
+        } else {
+          ctx.textAlign = 'left';
+          ctx.fillText('☉ แสงอาทิตย์ →', x + 16, sunY);
+        }
       }
     } else {
       const ang = solved.sky.brightLimbAngleRad;
       const ux = Math.cos(ang);
       const uy = -Math.sin(ang);
-      const sx = clamp(cx + ux * (ringR + 18), x + 22, x + w - 22);
-      const sy = clamp(discCy + uy * (ringR + 18), y + 54, y + h - infoAreaH - 16);
+      const maxXBound = isTwoCol ? lay.infoX - 14 : x + w - 22;
+      const maxYBound = isTwoCol ? lay.bodyBottom - 10 : y + h - lay.infoAreaH - 16;
+      const sx = clamp(cx + ux * (ringR + 14), x + 16, Math.max(x + 16, maxXBound));
+      const sy = clamp(discCy + uy * (ringR + 14), y + lay.headerH + 10, Math.max(y + lay.headerH + 10, maxYBound));
       ctx.textAlign = 'center';
       ctx.fillText('☉', sx, sy);
     }
     ctx.restore();
   }
 
-  // High-contrast classroom telemetry block below Moon
-  const baseInfoY = y + h - infoAreaH + 8;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = `700 ${w < 340 ? 15 : 19}px Kanit, Sarabun, sans-serif`;
-  ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
-  ctx.fillText(solved.phase.nameTh, cx, baseInfoY + 14);
-
   const kPct = (solved.phase.illumination * 100).toFixed(1);
-  drawMathTokens(
-    ctx,
-    tokenizeCanvasMath(`k = ${kPct}%  •  ψ = ${solved.elongationDeg.toFixed(1)}°`),
-    cx,
-    baseInfoY + 42,
-    isDark ? '#7dd3fc' : '#0369a1',
-    w < 340 ? 12 : 14,
-    '600'
-  );
-
   const angArcmin = (solved.eclipse.moonAngDeg * 2 * 60).toFixed(1);
-  ctx.font = `600 ${w < 340 ? 11.5 : 13}px Sarabun, sans-serif`;
-  ctx.fillStyle = isDark ? '#e2e8f0' : '#1e293b';
-  ctx.fillText(
-    `ระยะ ${Math.round(solved.distanceKm).toLocaleString('en-US')} km  •  ขนาดปรากฏ ${angArcmin}′`,
-    cx,
-    baseInfoY + 68
-  );
 
-  ctx.fillStyle = isDark ? '#94a3b8' : '#475569';
-  ctx.font = `500 ${w < 340 ? 11 : 12.2}px Sarabun, sans-serif`;
-  ctx.fillText(
-    `ขึ้น ${solved.sky.riseText}  •  สูงสุด ${solved.sky.transitText}  •  ตก ${solved.sky.setText}`,
-    cx,
-    baseInfoY + 90
-  );
+  if (isTwoCol) {
+    // 2-Column Horizontal Split-Sheet right telemetry block (left-aligned, strictly clipped!)
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(lay.infoX, lay.bodyTop, lay.infoW, Math.max(20, lay.bodyBottom - lay.bodyTop));
+    ctx.clip();
 
-  ctx.fillStyle = isDark ? '#fbbf24' : '#b45309';
-  ctx.font = '500 10.5px Sarabun, sans-serif';
-  ctx.fillText(
-    isHorizonMode ? 'เอียงตามท้องฟ้าจริง (Zenith-up) • วงประ = ขนาดเฉลี่ย' : 'เหนืออยู่บน (มาตรฐาน สสวท.) • วงประ = ขนาดเฉลี่ย',
-    cx,
-    baseInfoY + 110
-  );
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 13.5px Kanit, Sarabun, sans-serif';
+    ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+    ctx.fillText(solved.phase.nameTh, lay.infoX, lay.lineYs[0]);
+
+    drawMathTokens(
+      ctx,
+      tokenizeCanvasMath(`k = ${kPct}%  •  ψ = ${solved.elongationDeg.toFixed(1)}°`),
+      lay.infoX,
+      lay.lineYs[1],
+      isDark ? '#7dd3fc' : '#0369a1',
+      11.5,
+      '600',
+      'Sarabun, sans-serif',
+      'left'
+    );
+
+    ctx.font = '600 11px Sarabun, sans-serif';
+    ctx.fillStyle = isDark ? '#e2e8f0' : '#1e293b';
+    ctx.fillText(
+      `${Math.round(solved.distanceKm).toLocaleString('en-US')} km • ${angArcmin}′`,
+      lay.infoX,
+      lay.lineYs[2]
+    );
+
+    ctx.fillStyle = isDark ? '#94a3b8' : '#475569';
+    ctx.font = '500 10.5px Sarabun, sans-serif';
+    ctx.fillText(
+      lay.infoW >= 188
+        ? `ขึ้น ${solved.sky.riseText} • สูงสุด ${solved.sky.transitText} • ตก ${solved.sky.setText}`
+        : `ขึ้น ${solved.sky.riseText} • ตก ${solved.sky.setText}`,
+      lay.infoX,
+      lay.lineYs[3]
+    );
+
+    ctx.fillStyle = isDark ? '#fbbf24' : '#b45309';
+    ctx.font = '500 9.5px Sarabun, sans-serif';
+    ctx.fillText(
+      isHorizonMode ? 'เอียงตามท้องฟ้าจริง • วงประ = เฉลี่ย' : 'เหนืออยู่บน • วงประ = ขนาดเฉลี่ย',
+      lay.infoX,
+      lay.lineYs[4]
+    );
+    ctx.restore();
+  } else {
+    // High-contrast vertical classroom telemetry block below Moon
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `700 ${w < 340 ? 15 : 19}px Kanit, Sarabun, sans-serif`;
+    ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+    ctx.fillText(solved.phase.nameTh, cx, lay.lineYs[0]);
+
+    drawMathTokens(
+      ctx,
+      tokenizeCanvasMath(`k = ${kPct}%  •  ψ = ${solved.elongationDeg.toFixed(1)}°`),
+      cx,
+      lay.lineYs[1],
+      isDark ? '#7dd3fc' : '#0369a1',
+      w < 340 ? 12 : 14,
+      '600',
+      'Sarabun, sans-serif',
+      'center'
+    );
+
+    ctx.font = `600 ${w < 340 ? 11.5 : 13}px Sarabun, sans-serif`;
+    ctx.fillStyle = isDark ? '#e2e8f0' : '#1e293b';
+    ctx.fillText(
+      `ระยะ ${Math.round(solved.distanceKm).toLocaleString('en-US')} km  •  ขนาดปรากฏ ${angArcmin}′`,
+      cx,
+      lay.lineYs[2]
+    );
+
+    ctx.fillStyle = isDark ? '#94a3b8' : '#475569';
+    ctx.font = `500 ${w < 340 ? 11 : 12.2}px Sarabun, sans-serif`;
+    ctx.fillText(
+      `ขึ้น ${solved.sky.riseText}  •  สูงสุด ${solved.sky.transitText}  •  ตก ${solved.sky.setText}`,
+      cx,
+      lay.lineYs[3]
+    );
+
+    ctx.fillStyle = isDark ? '#fbbf24' : '#b45309';
+    ctx.font = '500 10.5px Sarabun, sans-serif';
+    ctx.fillText(
+      isHorizonMode ? 'เอียงตามท้องฟ้าจริง (Zenith-up) • วงประ = ขนาดเฉลี่ย' : 'เหนืออยู่บน (มาตรฐาน สสวท.) • วงประ = ขนาดเฉลี่ย',
+      cx,
+      lay.lineYs[4]
+    );
+  }
   ctx.restore();
 }
 
-function drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, isHorizonMode = false) {
-  const compact = width < 640;
-  const boxW = compact ? 154 : 204;
-  const boxH = compact ? 186 : 232;
-  const rightPad = compact ? 10 : 16;
-  const bottomPad = (layoutOpts.bottomSafe || 84) + (compact ? 6 : 10);
-  const x = width - boxW - rightPad;
-  const y = height - boxH - bottomPad;
-
-  if (y < (layoutOpts.topSafe || 80)) {
-    lastInsetHitBoxes = { expanded: false, toggleBtn: null, card: null };
+function drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, isHorizonMode = false, insetState = {}) {
+  const inset = computeInsetLayout(width, height, layoutOpts, insetState);
+  if (!inset.visible) {
+    lastInsetHitBoxes = { mode: inset.mode, expanded: false, isCompactViewport: inset.isCompactViewport, toggleBtn: null, collapseBtn: null, card: null };
     return;
   }
 
+  const { x, y, w: boxW, h: boxH } = inset;
+  const psi = wrap360(solved.elongationDeg);
+  const rotRad = isHorizonMode
+    ? (psi > 180 ? solved.sky.brightLimbAngleRad - Math.PI : solved.sky.brightLimbAngleRad)
+    : 0;
+  const moonSetBelow = isHorizonMode && !solved.sky.moon.aboveHorizon;
+
+  if (inset.mode === 'pill') {
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x, y, boxW, boxH, 23);
+    ctx.fillStyle = isDark ? 'rgba(8, 15, 32, 0.88)' : 'rgba(255, 255, 255, 0.94)';
+    ctx.fill();
+    ctx.strokeStyle = solved.eclipse.isEclipse
+      ? (solved.eclipse.isLunar ? 'rgba(251, 146, 60, 0.78)' : 'rgba(250, 204, 21, 0.82)')
+      : (isDark ? 'rgba(125, 211, 252, 0.34)' : 'rgba(2, 132, 199, 0.28)');
+    ctx.lineWidth = solved.eclipse.isEclipse ? 1.5 : 1;
+    ctx.stroke();
+
+    ctx.save();
+    if (moonSetBelow) ctx.globalAlpha = 0.30;
+    drawMoonDiscPhase(ctx, x + 23, y + boxH / 2, inset.moonR, psi, {
+      rotationRad: rotRad,
+      eclipse: solved.eclipse,
+      showTexture: true,
+      isDark
+    });
+    ctx.restore();
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 11.5px Kanit, Sarabun, sans-serif';
+    ctx.fillStyle = isDark ? '#f1f5f9' : '#0f172a';
+    ctx.fillText(solved.phase.shortTh, x + 45, y + 16);
+
+    const kPct = (solved.phase.illumination * 100).toFixed(0);
+    ctx.font = '600 10px Sarabun, sans-serif';
+    ctx.fillStyle = solved.eclipse.isEclipse
+      ? (solved.eclipse.isLunar ? '#fb923c' : '#fbbf24')
+      : (isDark ? '#7dd3fc' : '#0369a1');
+    ctx.fillText(
+      solved.eclipse.isEclipse
+        ? solved.eclipse.shortTh || `สว่าง ${kPct}%`
+        : (moonSetBelow ? 'ลับขอบฟ้า' : `สว่าง ${kPct}%`),
+      x + 45,
+      y + 31
+    );
+
+    drawExpandToggleGlyph(ctx, x + boxW - 28, y + (boxH - 22) / 2, 22, false, isDark);
+    ctx.restore();
+
+    lastInsetHitBoxes = {
+      mode: 'pill',
+      expanded: false,
+      isCompactViewport: inset.isCompactViewport,
+      toggleBtn: { x: x + boxW - 34, y, w: 34, h: boxH },
+      collapseBtn: null,
+      card: { x, y, w: boxW, h: boxH }
+    };
+    return;
+  }
+
+  // Desktop collapsible & corner-draggable compact card (192x216)
   ctx.save();
   ctx.beginPath();
   ctx.roundRect(x, y, boxW, boxH, 16);
@@ -1517,40 +1826,36 @@ function drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, isHori
   ctx.lineWidth = solved.eclipse.isEclipse ? 1.5 : 1;
   ctx.stroke();
 
-  const cx = x + boxW / 2 - 6;
-  ctx.font = `700 ${compact ? 10 : 11.2}px Kanit, Sarabun, sans-serif`;
+  ctx.font = '700 10.6px Kanit, Sarabun, sans-serif';
   ctx.fillStyle = isDark ? '#e0f2fe' : '#0f172a';
-  ctx.textAlign = 'center';
+  ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText(
     solved.eclipse.isEclipse ? solved.eclipse.nameTh : 'ภาพดวงจันทร์ที่มองเห็น',
-    cx,
-    y + 18
+    x + 12,
+    y + 16
   );
 
-  drawExpandToggleGlyph(ctx, x + boxW - 28, y + 6, 22, false, isDark);
+  drawCollapseGlyph(ctx, x + boxW - 50, y + 6, 20, isDark);
+  drawExpandToggleGlyph(ctx, x + boxW - 26, y + 6, 20, false, isDark);
   lastInsetHitBoxes = {
+    mode: 'card',
     expanded: false,
-    toggleBtn: { x: x + boxW - 34, y, w: 34, h: 34 },
+    isCompactViewport: false,
+    toggleBtn: { x: x + boxW - 28, y, w: 28, h: 32 },
+    collapseBtn: { x: x + boxW - 54, y, w: 26, h: 32 },
     card: { x, y, w: boxW, h: boxH }
   };
 
   const dcx = x + boxW / 2;
 
-  // Orbit modes use Standard North-Up (0 rad). Horizon mode rotates bright limb toward Sun!
-  const psi = wrap360(solved.elongationDeg);
-  const rotRad = isHorizonMode
-    ? (psi > 180 ? solved.sky.brightLimbAngleRad - Math.PI : solved.sky.brightLimbAngleRad)
-    : 0;
-
   // Supermoon vs Micromoon dynamic scaling (~14% apparent size change)
-  const baseDiscR = compact ? 33 : 43;
+  const baseDiscR = inset.baseDiscR;
   const sizeRatio = clamp(MEAN_DISTANCE_KM / solved.distanceKm, 0.90, 1.12);
   const discR = baseDiscR * sizeRatio;
-  const discCy = y + (compact ? 78 : 96);
+  const discCy = y + 90;
   const ringR = baseDiscR * 1.12;
 
-  const moonSetBelow = isHorizonMode && !solved.sky.moon.aboveHorizon;
   ctx.save();
   if (moonSetBelow) ctx.globalAlpha = 0.20;
   drawMoonDiscPhase(ctx, dcx, discCy, discR, psi, {
@@ -1575,10 +1880,10 @@ function drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, isHori
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#fecdd3';
-    ctx.font = `700 ${compact ? 8.6 : 9.6}px Kanit, Sarabun, sans-serif`;
+    ctx.font = '700 9.4px Kanit, Sarabun, sans-serif';
     ctx.fillText(`ดวงจันทร์ลับขอบฟ้า (Alt ${solved.sky.moon.altDeg.toFixed(0)}°)`, dcx, discCy - 7);
     ctx.fillStyle = '#7dd3fc';
-    ctx.font = `600 ${compact ? 8.4 : 9.2}px Sarabun, sans-serif`;
+    ctx.font = '600 9px Sarabun, sans-serif';
     ctx.fillText(`ขึ้นเวลา ${solved.sky.riseText}`, dcx, discCy + 8);
     ctx.restore();
   }
@@ -1586,7 +1891,7 @@ function drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, isHori
   // Celestial compass markers around the Moon disc
   const compCol = isDark ? 'rgba(148, 163, 184, 0.92)' : 'rgba(71, 85, 105, 0.92)';
   ctx.save();
-  ctx.font = `700 ${compact ? 8.5 : 9.2}px Sarabun, sans-serif`;
+  ctx.font = '700 9px Sarabun, sans-serif';
   ctx.fillStyle = compCol;
   ctx.textBaseline = 'middle';
   if (!isHorizonMode) {
@@ -1594,9 +1899,9 @@ function drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, isHori
     ctx.fillText('N', dcx, discCy - ringR - 9);
     ctx.fillText('S', dcx, discCy + ringR + 9);
     ctx.textAlign = 'left';
-    ctx.fillText(compact ? 'W' : 'W (ต.ต.)', dcx + ringR + 6, discCy);
+    ctx.fillText('W (ต.ต.)', dcx + ringR + 5, discCy);
     ctx.textAlign = 'right';
-    ctx.fillText(compact ? 'E' : 'E (ต.อ.)', dcx - ringR - 6, discCy);
+    ctx.fillText('E (ต.อ.)', dcx - ringR - 5, discCy);
   } else {
     ctx.textAlign = 'center';
     ctx.fillText('Z', dcx, discCy - ringR - 9);
@@ -1609,25 +1914,25 @@ function drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, isHori
     ctx.save();
     ctx.fillStyle = isDark ? '#fbbf24' : '#d97706';
     ctx.strokeStyle = isDark ? '#fbbf24' : '#d97706';
-    ctx.font = `700 ${compact ? 9.5 : 10.5}px Sarabun, sans-serif`;
+    ctx.font = '700 10px Sarabun, sans-serif';
     ctx.textBaseline = 'middle';
     if (!isHorizonMode) {
       const sunY = discCy - ringR * 0.68;
       if (psi < 180) {
         // Waxing: sunlight from Right (W)
         ctx.textAlign = 'right';
-        ctx.fillText('← ☉', x + boxW - (compact ? 10 : 14), sunY);
+        ctx.fillText('← ☉', x + boxW - 12, sunY);
       } else {
         // Waning: sunlight from Left (E)
         ctx.textAlign = 'left';
-        ctx.fillText('☉ →', x + (compact ? 10 : 14), sunY);
+        ctx.fillText('☉ →', x + 12, sunY);
       }
     } else {
       const ang = solved.sky.brightLimbAngleRad;
       const ux = Math.cos(ang);
       const uy = -Math.sin(ang);
-      const sx = clamp(dcx + ux * (ringR + 15), x + 14, x + boxW - 14);
-      const sy = clamp(discCy + uy * (ringR + 15), y + 32, y + boxH - 58);
+      const sx = clamp(dcx + ux * (ringR + 14), x + 14, x + boxW - 14);
+      const sy = clamp(discCy + uy * (ringR + 14), y + 32, y + boxH - 54);
       ctx.textAlign = 'center';
       ctx.fillText('☉', sx, sy);
       const ax0 = sx - ux * 6;
@@ -1654,9 +1959,9 @@ function drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, isHori
   // Caption line 1: Thai phase name
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `600 ${compact ? 10.5 : 11.5}px Sarabun, sans-serif`;
+  ctx.font = '600 11.2px Sarabun, sans-serif';
   ctx.fillStyle = isDark ? '#f1f5f9' : '#0f172a';
-  ctx.fillText(solved.phase.shortTh, dcx, y + boxH - (compact ? 42 : 46));
+  ctx.fillText(solved.phase.shortTh, dcx, y + boxH - 43);
 
   // Caption line 2: Illumination & distance km
   const kPct = (solved.phase.illumination * 100).toFixed(0);
@@ -1664,15 +1969,15 @@ function drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, isHori
     ctx,
     tokenizeCanvasMath(`k = ${kPct}%  |  ${Math.round(solved.distanceKm).toLocaleString('en-US')} km`),
     dcx,
-    y + boxH - (compact ? 26 : 29),
+    y + boxH - 27,
     isDark ? '#7dd3fc' : '#0369a1',
-    compact ? 8.8 : 9.8,
+    9.5,
     '600'
   );
 
   // Caption line 3: Orientation standard note
   ctx.textAlign = 'center';
-  ctx.font = `500 ${compact ? 8.4 : 9.2}px Sarabun, sans-serif`;
+  ctx.font = '500 9px Sarabun, sans-serif';
   ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
   ctx.fillText(
     isHorizonMode ? 'เอียงตามท้องฟ้าจริง' : 'เหนืออยู่บน (มาตรฐาน สสวท.)',
@@ -1777,6 +2082,7 @@ function renderOrbitScene(ctx, width, height, state, solved, camera, layoutOpts,
   };
 
   // 1. Translucent Ecliptic Plane Disc (halve alpha at low pitch for crisp side clarity)
+  const isNarrowCanvas = width < 600;
   const isLowPitch = camera.pitchDeg < 26;
   drawDisc3D(
     ctx, proj,
@@ -1790,12 +2096,14 @@ function renderOrbitScene(ctx, width, height, state, solved, camera, layoutOpts,
     isLowPitch ? 1.6 : 1.2,
     80
   );
-  queueLabel3D(labelQueue, proj, { x: 0, y: 0, z: orbitR * 1.28 }, 'ระนาบสุริยวิถี (วงโคจรโลก)', {
-    bg: isDark ? 'rgba(12, 74, 110, 0.80)' : 'rgba(224, 242, 254, 0.94)',
-    border: isDark ? 'rgba(56, 189, 248, 0.45)' : 'rgba(2, 132, 199, 0.38)',
-    color: isDark ? '#bae6fd' : '#0c4a6e',
-    fontSize: 9.2
-  });
+  if (!isNarrowCanvas) {
+    queueLabel3D(labelQueue, proj, { x: 0, y: 0, z: orbitR * 1.28 }, 'ระนาบสุริยวิถี (วงโคจรโลก)', {
+      bg: isDark ? 'rgba(12, 74, 110, 0.80)' : 'rgba(224, 242, 254, 0.94)',
+      border: isDark ? 'rgba(56, 189, 248, 0.45)' : 'rgba(2, 132, 199, 0.38)',
+      color: isDark ? '#bae6fd' : '#0c4a6e',
+      fontSize: 9.2
+    });
+  }
 
   // 2. True Keplerian Elliptical Orbit (Earth at focus) & Split Solid (beta > 0) / Dashed (beta < 0)
   const sampleHalfOrbit = (startRelDeg, endRelDeg, segs = 40) => {
@@ -1958,7 +2266,7 @@ function renderOrbitScene(ctx, width, height, state, solved, camera, layoutOpts,
   let moonScreen = null;
   const drawEarthWithTides = () => {
     if (state.layers.tidalBulge && !isTrueScale) drawTidalEllipsoidBack(ctx, proj, earthR, solved, isDark);
-    const eScr = drawEarthAndObserver(ctx, proj, earthR, solved, state.layers.horizonDisc && !isTrueScale, camera.pitchDeg, isNorthView, labelQueue, isDark, isTrueScale);
+    const eScr = drawEarthAndObserver(ctx, proj, earthR, solved, state.layers.horizonDisc && !isTrueScale, camera.pitchDeg, isNorthView, labelQueue, isDark, isTrueScale, isNarrowCanvas, zoom);
     if (state.layers.tidalBulge && !isTrueScale) drawTidalEllipsoidFront(ctx, proj, earthR, solved, isDark, isTrueScale);
     return eScr;
   };
@@ -2025,10 +2333,11 @@ function renderOrbitScene(ctx, width, height, state, solved, camera, layoutOpts,
   }
 
   // 8. Moon Phase Inset or Classroom 50:50 Expanded Panel
+  const insetState = { insetCollapsed: state.insetCollapsed, insetCorner: state.insetCorner };
   if (state.insetExpanded && expandedRect) {
     drawMoonExpandedPanel(ctx, expandedRect, solved, isDark, false);
   } else {
-    drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, false);
+    drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, false, insetState);
   }
 }
 
@@ -2563,41 +2872,44 @@ function renderHorizonDome(ctx, width, height, state, solved, camera, layoutOpts
     drawClampedMathPill(ctx, lbl.text, lbl.sx, lbl.sy, labelBounds, lbl.opts);
   }
 
-  // Bottom-left compact status card strictly clamped inside stageRect
-  const cardX = stageRect.x + 14;
-  const cardW = Math.min(stageRect.w - 24, stageRect.w < 460 ? 200 : 236);
-  const cardY = Math.max(stageRect.y + 6, stageRect.y + stageRect.h - 90);
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(cardX, cardY, Math.max(160, cardW), 82, 14);
-  ctx.fillStyle = isDark ? 'rgba(8, 15, 32, 0.86)' : 'rgba(255, 255, 255, 0.90)';
-  ctx.fill();
-  ctx.strokeStyle = isDark ? 'rgba(125, 211, 252, 0.25)' : 'rgba(2, 132, 199, 0.22)';
-  ctx.stroke();
+  // Bottom-left compact status card strictly clamped inside stageRect (hidden on narrow mobile to clear Moon Pill)
+  if (!(width < 460 && !state.insetExpanded)) {
+    const cardX = stageRect.x + 14;
+    const cardW = Math.min(stageRect.w - 24, stageRect.w < 460 ? 200 : 236);
+    const cardY = Math.max(stageRect.y + 6, stageRect.y + stageRect.h - 90);
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(cardX, cardY, Math.max(160, cardW), 82, 14);
+    ctx.fillStyle = isDark ? 'rgba(8, 15, 32, 0.86)' : 'rgba(255, 255, 255, 0.90)';
+    ctx.fill();
+    ctx.strokeStyle = isDark ? 'rgba(125, 211, 252, 0.25)' : 'rgba(2, 132, 199, 0.22)';
+    ctx.stroke();
 
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.font = '700 11px Kanit, Sarabun, sans-serif';
-  ctx.fillStyle = isDark ? '#7dd3fc' : '#0369a1';
-  ctx.fillText(`ท้องฟ้าละติจูด ${solved.latitudeDeg.toFixed(0)}°${solved.latitudeDeg >= 0 ? 'N' : 'S'}`, cardX + 12, cardY + 20);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 11px Kanit, Sarabun, sans-serif';
+    ctx.fillStyle = isDark ? '#7dd3fc' : '#0369a1';
+    ctx.fillText(`ท้องฟ้าละติจูด ${solved.latitudeDeg.toFixed(0)}°${solved.latitudeDeg >= 0 ? 'N' : 'S'}`, cardX + 12, cardY + 20);
 
-  ctx.font = '600 10.2px Sarabun, sans-serif';
-  ctx.fillStyle = isDark ? '#e2e8f0' : '#0f172a';
-  ctx.fillText(`ขึ้น ${solved.sky.riseText}  •  สูงสุด ${solved.sky.transitText}  •  ตก ${solved.sky.setText}`, cardX + 12, cardY + 42);
+    ctx.font = '600 10.2px Sarabun, sans-serif';
+    ctx.fillStyle = isDark ? '#e2e8f0' : '#0f172a';
+    ctx.fillText(`ขึ้น ${solved.sky.riseText}  •  สูงสุด ${solved.sky.transitText}  •  ตก ${solved.sky.setText}`, cardX + 12, cardY + 42);
 
-  ctx.fillStyle = solved.sky.moon.aboveHorizon ? (isDark ? '#34d399' : '#059669') : (isDark ? '#fb7185' : '#e11d48');
-  ctx.fillText(
-    solved.sky.moon.aboveHorizon ? 'ดวงจันทร์อยู่เหนือขอบฟ้า' : 'ดวงจันทร์ลับขอบฟ้า',
-    cardX + 12,
-    cardY + 63
-  );
-  ctx.restore();
+    ctx.fillStyle = solved.sky.moon.aboveHorizon ? (isDark ? '#34d399' : '#059669') : (isDark ? '#fb7185' : '#e11d48');
+    ctx.fillText(
+      solved.sky.moon.aboveHorizon ? 'ดวงจันทร์อยู่เหนือขอบฟ้า' : 'ดวงจันทร์ลับขอบฟ้า',
+      cardX + 12,
+      cardY + 63
+    );
+    ctx.restore();
+  }
 
   // PiP Inset or Classroom 50:50 Expanded Panel in Zenith-Up mode
+  const insetState = { insetCollapsed: state.insetCollapsed, insetCorner: state.insetCorner };
   if (state.insetExpanded && expandedRect) {
     drawMoonExpandedPanel(ctx, expandedRect, solved, isDark, true);
   } else {
-    drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, true);
+    drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, true, insetState);
   }
 }
 
@@ -2619,13 +2931,13 @@ export function renderLunarStage(ctx, width, height, state, solved, camera, layo
   let expandedRect = null;
 
   if (state.insetExpanded) {
-    const isLandscapeSplit = usableW >= 720 && usableW >= usableH * 0.85;
+    const isLandscapeSplit = (usableW >= 720 && usableW >= usableH * 0.85) || (usableW >= 540 && usableW > usableH * 1.25);
     if (isLandscapeSplit) {
       stageRect = { x: leftOff, y: topSafe, w: usableW * 0.54, h: usableH };
       expandedRect = { x: leftOff + usableW * 0.54 + 6, y: topSafe + 4, w: usableW * 0.46 - 18, h: usableH - 12 };
     } else {
-      stageRect = { x: leftOff, y: topSafe, w: usableW, h: usableH * 0.48 };
-      expandedRect = { x: leftOff + 10, y: topSafe + usableH * 0.48 + 6, w: usableW - 20, h: usableH * 0.52 - 12 };
+      stageRect = { x: leftOff, y: topSafe, w: usableW, h: usableH * 0.46 };
+      expandedRect = { x: leftOff + 10, y: topSafe + usableH * 0.46 + 4, w: usableW - 20, h: usableH * 0.54 - 10 };
     }
   }
 

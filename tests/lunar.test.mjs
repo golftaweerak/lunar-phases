@@ -44,6 +44,7 @@ import {
   LUNAR_DAY_HOURS
 } from '../js/lunar-engine.js';
 import { CAMERA_PRESETS, resolveLabelCollisions, createProjector, computeHorizonDomeLimb, computeObserverElongationArc3D } from '../js/projection3d.js';
+import { computeInsetLayout, computeExpandedPanelLayout } from '../js/canvas-renderer.js';
 import { plainFallbackFromTex, tokenizeCanvasMath } from '../js/math-render.js';
 import { getNodeChartFooterLayout } from '../js/charts.js';
 import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from '../js/missions.js';
@@ -389,14 +390,79 @@ test('index.html enforces astronomy category, hidden nightVisionBtn, and require
   }
 });
 
-test('sw.js sets CACHE_NAME lunar-phases-v9, precaches moon-texture.jpg, ignores search, and caches KaTeX 0.19.1', () => {
+test('sw.js sets CACHE_NAME lunar-phases-v10, precaches moon-texture.jpg, ignores search, and caches KaTeX 0.19.1', () => {
   const sw = readText('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'lunar-phases-v9'"));
+  assert.ok(sw.includes("CACHE_NAME = 'lunar-phases-v10'"));
   assert.ok(sw.includes("'./assets/moon-texture.jpg'"));
   assert.ok(sw.includes('{ ignoreSearch: true }'));
   assert.ok(sw.includes('katex@0.19.1'));
   assert.ok(sw.includes('katex.min.css'));
   assert.ok(sw.includes('katex.min.js'));
+});
+
+test('v10: expanded panel uses non-overlapping 2-column layout on short height (210px) and vertical on Desktop', () => {
+  const shortRect = { x: 10, y: 280, w: 355, h: 210 };
+  const twoCol = computeExpandedPanelLayout(shortRect, false);
+  assert.equal(twoCol.layout, 'two-column');
+  assert.ok(twoCol.moonBox.right + 6 <= twoCol.infoBox.left, `Moon overlaps text: ${twoCol.moonBox.right} vs ${twoCol.infoBox.left}`);
+  assert.ok(twoCol.moonBox.top >= shortRect.y + twoCol.headerH, `Moon clips header: ${twoCol.moonBox.top} < ${shortRect.y + twoCol.headerH}`);
+  assert.ok(twoCol.moonBox.bottom <= shortRect.y + shortRect.h, `Moon clips bottom: ${twoCol.moonBox.bottom} > ${shortRect.y + shortRect.h}`);
+  assert.ok(twoCol.infoBox.top >= shortRect.y + twoCol.headerH, `Info clips header: ${twoCol.infoBox.top} < ${shortRect.y + twoCol.headerH}`);
+  assert.ok(twoCol.infoBox.bottom <= shortRect.y + shortRect.h, `Info clips bottom: ${twoCol.infoBox.bottom} > ${shortRect.y + shortRect.h}`);
+  assert.ok(twoCol.infoBox.right <= shortRect.x + shortRect.w, `Info clips right: ${twoCol.infoBox.right} > ${shortRect.x + shortRect.w}`);
+
+  const desktopRect = { x: 500, y: 60, w: 460, h: 620 };
+  const vert = computeExpandedPanelLayout(desktopRect, false);
+  assert.equal(vert.layout, 'vertical');
+  assert.ok(vert.moonBox.bottom <= vert.infoBox.top, `Vertical Moon overlaps text: ${vert.moonBox.bottom} vs ${vert.infoBox.top}`);
+  assert.ok(vert.infoBox.bottom <= desktopRect.y + desktopRect.h);
+});
+
+test('v10: narrow phone (375px) and short landscape default to Compact Moon Pill tucked bottom-right', () => {
+  const mobile = computeInsetLayout(375, 667, { topSafe: 54, bottomSafe: 122, leftOffset: 0 }, { insetCollapsed: false });
+  assert.equal(mobile.mode, 'pill');
+  assert.ok(mobile.w <= 164 && mobile.h === 46 && mobile.moonR === 16);
+  assert.ok(mobile.x > 375 * 0.5 && mobile.y > 667 * 0.5);
+  assert.equal(mobile.visible, true);
+
+  const landscape = computeInsetLayout(844, 390, { topSafe: 46, bottomSafe: 52, leftOffset: 0 }, { insetCollapsed: false });
+  assert.equal(landscape.mode, 'pill');
+  assert.equal(landscape.visible, true);
+
+  const deskCard = computeInsetLayout(1280, 800, { topSafe: 58, bottomSafe: 58, leftOffset: 316 }, { insetCollapsed: false, insetCorner: 'br' });
+  assert.equal(deskCard.mode, 'card');
+  assert.equal(deskCard.w, 192);
+  assert.equal(deskCard.h, 216);
+
+  const deskCollapsed = computeInsetLayout(1280, 800, { topSafe: 58, bottomSafe: 58, leftOffset: 316 }, { insetCollapsed: true, insetCorner: 'br' });
+  assert.equal(deskCollapsed.mode, 'pill');
+});
+
+test('v10: Planisphere-clean 1-row top bar, slim 42px dock, landscape @media & Zero-Idle-GPU hold', () => {
+  const html = readText('index.html');
+  assert.ok(html.includes('./styles/main.css?v=10'));
+  assert.ok(html.includes('./js/app.js?v=10'));
+  const unifiedMatch = html.match(/<div class="lp-unified-toolbar"[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/);
+  assert.ok(unifiedMatch && unifiedMatch[0].includes('id="lpHudPill"'), '#lpHudPill must sit inside .lp-unified-toolbar');
+  assert.ok(html.includes('id="lpResetBtn" aria-label="รีเซ็ต"'));
+  assert.ok(html.includes('<span id="lpTimeModeLabel">รายเดือน</span>'));
+
+  const css = readText('styles/main.css');
+  assert.ok(css.includes('@media (max-height: 520px) and (orientation: landscape)'));
+  assert.ok(css.includes('.lp-quick-chips-dock'));
+  assert.ok(css.includes('body.lp-split-active .lp-dock-wrap'));
+  assert.ok(css.includes('left: 27%'));
+  assert.ok(css.includes('max-width: 50vw'));
+  const progLabelRule = css.match(/\.lp-progress-label\s*\{([^}]*)\}/);
+  assert.ok(progLabelRule && progLabelRule[1].includes('white-space: nowrap') && progLabelRule[1].includes('flex-shrink: 0'));
+  const headerRule = css.match(/header\.app-header\.gg-topbar\s*\{([^}]*)\}/);
+  assert.ok(headerRule && headerRule[1].includes('backdrop-filter: none'));
+
+  const appSrc = readText('js/app.js');
+  assert.ok(appSrc.includes('insetCollapsed: false'));
+  assert.ok(appSrc.includes("insetCorner: 'br'"));
+  assert.ok(appSrc.includes("classList.toggle('lp-split-active'"));
+  assert.ok(appSrc.includes('cancelAnimationFrame'));
 });
 
 test('v9: Zero "เวที" wording across all lunar-phases UI source files', () => {
@@ -466,8 +532,8 @@ test('v9: skyLayers 6-switch toolbar, Full Sphere mode, below-horizon dimming, a
   }
   assert.ok(html.includes('class="lp-chart-formula"'));
   assert.ok(html.includes('กราฟดิถี • อุปราคา • น้ำขึ้น-ลง'));
-  assert.ok(html.includes('./styles/main.css?v=9'));
-  assert.ok(html.includes('./js/app.js?v=9'));
+  assert.ok(html.includes('./styles/main.css?v=10'));
+  assert.ok(html.includes('./js/app.js?v=10'));
 
   const renSrc = readText('js/canvas-renderer.js');
   assert.ok(renSrc.includes('computeObserverElongationArc3D'));
@@ -520,8 +586,8 @@ test('v8: CAMERA_PRESETS.horizon uses yawDeg -38 and pitchDeg 24 with SphericalA
   assert.ok(toastMatch && toastMatch[1].includes('top:') && !toastMatch[1].includes('bottom: 84px'));
 
   const html = readText('index.html');
-  assert.ok(html.includes('./styles/main.css?v=9'));
-  assert.ok(html.includes('./js/app.js?v=9'));
+  assert.ok(html.includes('./styles/main.css?v=10'));
+  assert.ok(html.includes('./js/app.js?v=10'));
 });
 
 test('v7: computeTidalEllipsoidAxes yields Prolate Spheroid at Spring/King and Triaxial at Neap', () => {
@@ -586,8 +652,8 @@ test('v7: Classroom split-screen (insetExpanded), trueScale UI, and Chart 2 foot
   const html = readText('index.html');
   assert.ok(html.includes('id="lpTrueScaleChip"'));
   assert.ok(html.includes('id="chkLayerTrueScale"'));
-  assert.ok(html.includes('./styles/main.css?v=9'));
-  assert.ok(html.includes('./js/app.js?v=9'));
+  assert.ok(html.includes('./styles/main.css?v=10'));
+  assert.ok(html.includes('./js/app.js?v=10'));
 
   const approxMeasure = (str, fs) => str.length * fs * 0.52;
   const wide = getNodeChartFooterLayout(480, approxMeasure);
@@ -668,8 +734,8 @@ test('v6: UI, CSS [hidden], math-render save/restore, and manual orbitShape guar
   assert.ok(html.includes('id="lpTimeModeBtn"'));
   assert.ok(html.includes('id="lpChecklistToggleBtn"'));
   assert.ok(html.includes('กราฟดิถี • อุปราคา • น้ำขึ้น-ลง'));
-  assert.ok(html.includes('./styles/main.css?v=9'));
-  assert.ok(html.includes('./js/app.js?v=9'));
+  assert.ok(html.includes('./styles/main.css?v=10'));
+  assert.ok(html.includes('./js/app.js?v=10'));
 
   assert.equal(getVisualEccentricity(null), 0);
   assert.equal(getVisualEccentricity('custom'), 0);

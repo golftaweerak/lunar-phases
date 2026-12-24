@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css"
     integrity="sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG" crossorigin="anonymous">
   <link rel="stylesheet" href="./share/aurora-shell.css?v=7">
-  <link rel="stylesheet" href="./styles/main.css?v=9">
+  <link rel="stylesheet" href="./styles/main.css?v=10">
 </head>
 
 <body class="lp-immersive-tab">
@@ -255,51 +255,18 @@
       </div>
 
       <div class="lp-stage-overlays">
-        <!-- Floating Top HUD Pill -->
-        <div class="lp-hud-pill" id="lpHudPill">
-          <span class="lp-hud-text" id="lpHudSummary">กำลังคำนวณ...</span>
-          <span class="lp-eclipse-badge" id="lpEclipseBadge" hidden></span>
-          <button type="button" class="lp-hud-btn" id="lpDetailsBtn" aria-expanded="false"
-            aria-controls="lpDetailsPopover">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-              stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="10"></circle>
-              <path d="M12 16v-4"></path>
-              <path d="M12 8h.01"></path>
-            </svg>
-            <span>สมการ</span>
-          </button>
-        </div>
-
-        <!-- Unified Compact Toolbar: Camera Switch + Quick Layer Filter Chips -->
+        <!-- Planisphere-Clean Single-Row Top Bar -->
         <div class="lp-chip-bar-wrap">
           <div class="lp-unified-toolbar" role="toolbar" aria-label="สลับมุมกล้องและตัวเลือกการแสดงผล">
             <div class="lp-cam-bar" id="lpCamBar" role="group" aria-label="สลับมุมกล้อง">
-              <button type="button" class="lp-cam-btn is-active" data-cam-preset="3d" aria-pressed="true">มุม 3 มิติ</button>
-              <button type="button" class="lp-cam-btn" data-cam-preset="side" aria-pressed="false">ด้านข้าง 5.1°</button>
-              <button type="button" class="lp-cam-btn" data-cam-preset="north" aria-pressed="false">ขั้วเหนือ</button>
-              <button type="button" class="lp-cam-btn" data-cam-preset="horizon" aria-pressed="false">ท้องฟ้าผู้สังเกต</button>
+              <button type="button" class="lp-cam-btn is-active" data-cam-preset="3d" aria-pressed="true" title="มุมมองวงโคจร 3 มิติ (1)">3 มิติ</button>
+              <button type="button" class="lp-cam-btn" data-cam-preset="side" aria-pressed="false" title="มุมมองด้านข้าง 5.1° (2)">ด้านข้าง</button>
+              <button type="button" class="lp-cam-btn" data-cam-preset="north" aria-pressed="false" title="มุมมองจากขั้วเหนือ (3)">ขั้วเหนือ</button>
+              <button type="button" class="lp-cam-btn" data-cam-preset="horizon" aria-pressed="false" title="มุมมองท้องฟ้าผู้สังเกต (4)">ท้องฟ้า</button>
             </div>
             <span class="lp-chip-sep" aria-hidden="true"></span>
-            <div class="lp-chip-bar" id="lpQuickLayerChips" role="group" aria-label="ตัวกรองการแสดงผลวงโคจร">
-              <button type="button" class="lp-chip is-active" data-layer-chip="sunShadow" aria-pressed="true">แสงและเงา</button>
-              <button type="button" class="lp-chip is-active" data-layer-chip="horizonDisc" aria-pressed="true">ผู้สังเกตบนโลก</button>
-              <button type="button" class="lp-chip is-active" data-layer-chip="elongation" aria-pressed="true">มุมห่าง (ψ)</button>
-              <button type="button" class="lp-chip is-active" data-layer-chip="nodePlane" aria-pressed="true">แนวโหนด 5.1°</button>
-              <button type="button" class="lp-chip is-active" data-layer-chip="tidalFlag" aria-pressed="true">หมุดชี้หน้าดวงจันทร์</button>
-              <button type="button" class="lp-chip" data-layer-chip="tidalBulge" aria-pressed="false">น้ำขึ้น-น้ำลง</button>
-              <button type="button" class="lp-chip" id="lpTrueScaleChip" data-true-scale-chip aria-pressed="false">สเกลจริง 1:1</button>
-            </div>
-            <div class="lp-chip-bar" id="lpSkyQuickChips" role="group" aria-label="ตัวกรองการแสดงผลท้องฟ้า" hidden>
-              <button type="button" class="lp-chip" data-sky-chip="fullSphere" aria-pressed="false">ทรงกลมเต็มใบ</button>
-              <button type="button" class="lp-chip is-active" data-sky-chip="elongationArc" aria-pressed="true">มุมห่าง (ψ)</button>
-              <button type="button" class="lp-chip is-active" data-sky-chip="diurnalPaths" aria-pressed="true">เส้นทางขึ้น-ตก</button>
-              <button type="button" class="lp-chip" data-sky-chip="altAzArcs" aria-pressed="false">วัดมุม Alt/Az</button>
-              <button type="button" class="lp-chip is-active" data-sky-chip="skyGrid" aria-pressed="true">เส้นกริดท้องฟ้า</button>
-              <button type="button" class="lp-chip is-active" data-sky-chip="celestialPole" aria-pressed="true">แกนขั้วฟ้า</button>
-            </div>
             <button type="button" class="lp-chip" id="lpLayersBtn" aria-expanded="false"
-              aria-controls="lpLayersPopover">
+              aria-controls="lpLayersPopover" title="เปิด/ปิดการแสดงผล">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
                 stroke-linejoin="round" aria-hidden="true">
                 <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
@@ -308,6 +275,37 @@
               </svg>
               <span>แสดงผล</span>
             </button>
+            <div class="lp-chip-bar lp-quick-chips-dock" id="lpQuickLayerChips" role="group" aria-label="ตัวกรองการแสดงผลวงโคจร">
+              <button type="button" class="lp-chip is-active" data-layer-chip="sunShadow" aria-pressed="true">แสงและเงา</button>
+              <button type="button" class="lp-chip is-active" data-layer-chip="horizonDisc" aria-pressed="true">ผู้สังเกตบนโลก</button>
+              <button type="button" class="lp-chip is-active" data-layer-chip="elongation" aria-pressed="true">มุมห่าง (ψ)</button>
+              <button type="button" class="lp-chip is-active" data-layer-chip="nodePlane" aria-pressed="true">แนวโหนด 5.1°</button>
+              <button type="button" class="lp-chip is-active" data-layer-chip="tidalFlag" aria-pressed="true">หมุดชี้หน้าดวงจันทร์</button>
+              <button type="button" class="lp-chip" data-layer-chip="tidalBulge" aria-pressed="false">น้ำขึ้น-น้ำลง</button>
+              <button type="button" class="lp-chip" id="lpTrueScaleChip" data-true-scale-chip aria-pressed="false">สเกลจริง 1:1</button>
+            </div>
+            <div class="lp-chip-bar lp-quick-chips-dock" id="lpSkyQuickChips" role="group" aria-label="ตัวกรองการแสดงผลท้องฟ้า" hidden>
+              <button type="button" class="lp-chip" data-sky-chip="fullSphere" aria-pressed="false">ทรงกลมเต็มใบ</button>
+              <button type="button" class="lp-chip is-active" data-sky-chip="elongationArc" aria-pressed="true">มุมห่าง (ψ)</button>
+              <button type="button" class="lp-chip is-active" data-sky-chip="diurnalPaths" aria-pressed="true">เส้นทางขึ้น-ตก</button>
+              <button type="button" class="lp-chip" data-sky-chip="altAzArcs" aria-pressed="false">วัดมุม Alt/Az</button>
+              <button type="button" class="lp-chip is-active" data-sky-chip="skyGrid" aria-pressed="true">เส้นกริดท้องฟ้า</button>
+              <button type="button" class="lp-chip is-active" data-sky-chip="celestialPole" aria-pressed="true">แกนขั้วฟ้า</button>
+            </div>
+            <span class="lp-chip-sep" aria-hidden="true"></span>
+            <div class="lp-hud-pill" id="lpHudPill">
+              <span class="lp-hud-text" id="lpHudSummary">กำลังคำนวณ...</span>
+              <span class="lp-eclipse-badge" id="lpEclipseBadge" hidden></span>
+              <button type="button" class="lp-hud-btn" id="lpDetailsBtn" aria-expanded="false"
+                aria-controls="lpDetailsPopover" aria-label="ดูสมการและเวลาขึ้น-ตก" title="ดูสมการและเวลาขึ้น-ตก">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                  stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <path d="M12 16v-4"></path>
+                  <path d="M12 8h.01"></path>
+                </svg>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -336,7 +334,7 @@
       <div class="lp-dock-wrap">
         <div class="lp-dock" id="lpControlDock">
           <button type="button" class="lp-dock-btn is-primary" id="lpPlayBtn" aria-pressed="false"
-            title="เล่น/หยุดแอนิเมชัน (Space)">
+            aria-label="เล่นหรือหยุดแอนิเมชัน" title="เล่น/หยุดแอนิเมชัน (Space)">
             <svg id="lpPlayIcon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <polygon points="6 4 20 12 6 20 6 4"></polygon>
             </svg>
@@ -344,14 +342,14 @@
               <rect x="6" y="4" width="4" height="16"></rect>
               <rect x="14" y="4" width="4" height="16"></rect>
             </svg>
-            <span id="lpPlayLabel" class="lp-dock-label">เล่น</span>
+            <span id="lpPlayLabel" class="sr-only">เล่น</span>
           </button>
 
           <button type="button" class="lp-dock-btn" id="lpSpeedBtn" title="เปลี่ยนความเร็วการโคจร">1×</button>
 
           <button type="button" class="lp-dock-btn lp-timemode-btn" id="lpTimeModeBtn" aria-pressed="false"
             title="สลับโหมดเวลา: โคจรรายเดือน หรือ หมุนโลก 24 ชม.">
-            <span id="lpTimeModeLabel">โคจรรายเดือน</span>
+            <span id="lpTimeModeLabel">รายเดือน</span>
           </button>
 
           <div class="lp-progress-group">
@@ -360,13 +358,14 @@
             <span class="lp-progress-label" id="lpAgeVal">3.7 วัน</span>
           </div>
 
-          <button type="button" class="lp-dock-btn" id="lpResetBtn" title="รีเซ็ตมุมกล้องและค่าเริ่มต้น">
+          <button type="button" class="lp-dock-btn" id="lpResetBtn" aria-label="รีเซ็ต"
+            title="รีเซ็ตมุมกล้องและค่าเริ่มต้น">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
               stroke-linejoin="round" aria-hidden="true">
               <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
               <path d="M3 3v5h5"></path>
             </svg>
-            <span>รีเซ็ต</span>
+            <span class="sr-only">รีเซ็ต</span>
           </button>
 
           <button type="button" class="lp-dock-btn lp-zoom-btn" id="lpZoomOutBtn" aria-label="ย่อมุมมอง">−</button>
@@ -522,7 +521,7 @@
     crossorigin="anonymous"></script>
   <script type="module">
     import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js';
-    import { initLunarPhasesApp } from './js/app.js?v=9';
+    import { initLunarPhasesApp } from './js/app.js?v=10';
     initLunarPhasesApp({ initAuroraSidebar, toggleColorMode });
   </script>
 </body>
