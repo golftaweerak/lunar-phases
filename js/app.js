@@ -1,0 +1,863 @@
+/**
+ * Lunar Phases & Eclipses Lab — Main Application Controller
+ * Zero-Build ES Module coordinating state, canvas loop, UI controls,
+ * quick-filter chips, touch pinch-zoom, KaTeX, missions, and PWA SW.
+ */
+
+import {
+  SYNODIC_MONTH_DAYS,
+  ORBIT_INCLINATION_DEG,
+  PERIGEE_KM,
+  MEAN_DISTANCE_KM,
+  APOGEE_KM,
+  wrap360,
+  wrap24,
+  formatHoursHM,
+  ageToElongation,
+  solveLunarState,
+  computeMonthlyCurve,
+  computeDailyTideCurve
+} from './lunar-engine.js';
+import { CAMERA_PRESETS } from './projection3d.js';
+import { renderLunarStage } from './canvas-renderer.js';
+import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js';
+import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js';
+import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js';
+
+const TIP_STORAGE_KEY = 'lp_tip_dismissed_v1';
+const SPEEDS = [0.5, 1, 2, 4];
+
+const PRESETS = {
+  new: { elongationDeg: 0, localTimeHours: 12, useTilt: true, nodeAngleDeg: 55, orbitShape: 'exaggerated' },
+  'first-quarter': { elongationDeg: 90, localTimeHours: 18, useTilt: true, nodeAngleDeg: 55, orbitShape: 'exaggerated' },
+  full: { elongationDeg: 180, localTimeHours: 0, useTilt: true, nodeAngleDeg: 55, orbitShape: 'exaggerated' },
+  'last-quarter': { elongationDeg: 270, localTimeHours: 6, useTilt: true, nodeAngleDeg: 55, orbitShape: 'exaggerated' },
+  'solar-total': { elongationDeg: 0, localTimeHours: 12, useTilt: true, nodeAngleDeg: 0, perigeeAngleDeg: 0, orbitShape: 'exaggerated' },
+  'solar-annular': { elongationDeg: 0, localTimeHours: 12, useTilt: true, nodeAngleDeg: 0, perigeeAngleDeg: 180, orbitShape: 'exaggerated' },
+  'lunar-total': { elongationDeg: 180, localTimeHours: 0, useTilt: true, nodeAngleDeg: 0, orbitShape: 'exaggerated' },
+  'spring-tide': { elongationDeg: 180, localTimeHours: 0, useTilt: true, nodeAngleDeg: 55, perigeeAngleDeg: 180, orbitShape: 'exaggerated', enableTidalBulge: true },
+  'neap-tide': { elongationDeg: 90, localTimeHours: 18, useTilt: true, nodeAngleDeg: 55, orbitShape: 'exaggerated', enableTidalBulge: true }
+};
+
+const LAYER_META = [
+  { key: 'sunShadow', checkboxId: 'chkLayerSunShadow' },
+  { key: 'horizonDisc', checkboxId: 'chkLayerHorizonDisc' },
+  { key: 'elongation', checkboxId: 'chkLayerElongation' },
+  { key: 'nodePlane', checkboxId: 'chkLayerNodePlane' },
+  { key: 'tidalFlag', checkboxId: 'chkLayerTidalFlag' },
+  { key: 'tidalBulge', checkboxId: 'chkLayerTidalBulge' }
+];
+
+const DEFAULT_STATE = {
+  activeTab: 'stage',
+  elongationDeg: 45,
+  localTimeHours: 19.5,
+  latitudeDeg: 15,
+  useTilt: true,
+  inclinationDeg: ORBIT_INCLINATION_DEG,
+  nodeAngleDeg: 45,
+  perigeeAngleDeg: 0,
+  orbitShape: 'exaggerated',
+  distanceKm: MEAN_DISTANCE_KM,
+  tidalLocked: true,
+  showSiderealCompare: false,
+  playing: false,
+  speedIdx: 1,
+  activeMissionId: '',
+  layers: {
+    sunShadow: true,
+    horizonDisc: true,
+    elongation: true,
+    nodePlane: true,
+    tidalFlag: true,
+    tidalBulge: false
+  }
+};
+
+function syncSliderFill(el) {
+  if (!el) return;
+  const min = Number(el.min || 0);
+  const max = Number(el.max || 100);
+  const val = Number(el.value || 0);
+  const pct = max > min ? Math.max(0, Math.min(100, ((val - min) / (max - min)) * 100)) : 0;
+  el.style.setProperty('--pct', `${pct.toFixed(2)}%`);
+  el.style.setProperty('--control-value', String(val));
+}
+
+function showToast(msg) {
+  const el = document.getElementById('appToast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('is-visible');
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => el.classList.remove('is-visible'), 2200);
+}
+
+export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
+  const state = structuredClone(DEFAULT_STATE);
+  const camera = {
+    preset: '3d',
+    yawDeg: CAMERA_PRESETS['3d'].yawDeg,
+    pitchDeg: CAMERA_PRESETS['3d'].pitchDeg,
+    zoom: CAMERA_PRESETS['3d'].zoom
+  };
+
+  let sidebarApi = null;
+  if (typeof initAuroraSidebar === 'function') {
+    sidebarApi = initAuroraSidebar({
+      sidebarId: 'controlPanel',
+      toggleBtnId: 'ggSidebarToggleBtn',
+      closeBtnId: 'ggSidebarCloseBtn',
+      defaultOpenDesktop: true,
+      currentLab: 'lunar-phases'
+    });
+  }
+
+  // Auto-collapse advanced section on narrow mobile viewports
+  const advDetails = document.getElementById('lpAdvancedDetails');
+  if (advDetails && window.innerWidth < 768) {
+    advDetails.open = false;
+  }
+
+  // First-time onboarding tip
+  const tipEl = document.getElementById('lpFirstTimeTip');
+  const tipCloseBtn = document.getElementById('lpTipCloseBtn');
+  try {
+    if (tipEl && !localStorage.getItem(TIP_STORAGE_KEY)) {
+      tipEl.hidden = false;
+    }
+  } catch {
+    if (tipEl) tipEl.hidden = false;
+  }
+  tipCloseBtn?.addEventListener('click', () => {
+    if (tipEl) tipEl.hidden = true;
+    try {
+      localStorage.setItem(TIP_STORAGE_KEY, '1');
+    } catch {
+      // ignore storage errors
+    }
+  });
+
+  // Theme button
+  document.getElementById('ggColorModeBtn')?.addEventListener('click', () => {
+    if (typeof toggleColorMode === 'function') toggleColorMode();
+    drawCurrent();
+  });
+
+  // Guide modal
+  const guideDialog = document.getElementById('guideDialog');
+  document.getElementById('openGuideBtn')?.addEventListener('click', () => {
+    renderStaticMath(guideDialog);
+    guideDialog?.showModal?.();
+  });
+
+  // Cache DOM refs
+  const canvas = document.getElementById('lpCanvas');
+  const ctx = canvas?.getContext('2d');
+  const slElongation = document.getElementById('slElongation');
+  const slLocalTime = document.getElementById('slLocalTime');
+  const slLatitude = document.getElementById('slLatitude');
+  const slNodeAngle = document.getElementById('slNodeAngle');
+  const slPerigeeAngle = document.getElementById('slPerigeeAngle');
+  const chkExaggerateOrbit = document.getElementById('chkExaggerateOrbit');
+  const slMoonDist = document.getElementById('slMoonDist');
+  const slAge = document.getElementById('lpAgeSlider');
+  const chkOrbitTilt = document.getElementById('chkOrbitTilt');
+  const chkTidalLock = document.getElementById('chkTidalLock');
+  const chkShowSidereal = document.getElementById('chkShowSiderealCompare');
+  const missionSelect = document.getElementById('lpMissionSelect');
+
+  const checkSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+  const circleSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle></svg>';
+
+  // Populate mission selector using plainTitle ONLY (zero raw LaTeX in <option>)
+  if (missionSelect) {
+    for (const m of LUNAR_MISSIONS) {
+      const opt = document.createElement('option');
+      opt.value = m.id;
+      opt.textContent = m.plainTitle;
+      missionSelect.appendChild(opt);
+    }
+    missionSelect.addEventListener('change', () => {
+      activateMission(missionSelect.value);
+    });
+  }
+
+  function closeAllPopovers(exceptId = '') {
+    ['lpDetailsPopover', 'lpLayersPopover'].forEach((id) => {
+      if (id === exceptId) return;
+      const pop = document.getElementById(id);
+      if (pop) pop.hidden = true;
+    });
+    const map = { lpDetailsPopover: 'lpDetailsBtn', lpLayersPopover: 'lpLayersBtn' };
+    Object.entries(map).forEach(([pid, bid]) => {
+      if (pid === exceptId) return;
+      document.getElementById(bid)?.setAttribute('aria-expanded', 'false');
+    });
+  }
+
+  function wirePopoverToggle(btnId, popId) {
+    const btn = document.getElementById(btnId);
+    const pop = document.getElementById(popId);
+    btn?.addEventListener('click', () => {
+      if (!pop) return;
+      const willOpen = pop.hidden;
+      closeAllPopovers(willOpen ? popId : '');
+      pop.hidden = !willOpen;
+      btn.setAttribute('aria-expanded', String(willOpen));
+      if (willOpen && popId === 'lpDetailsPopover') {
+        renderDetailsContent(solveLunarState(state));
+      }
+    });
+  }
+  wirePopoverToggle('lpDetailsBtn', 'lpDetailsPopover');
+  wirePopoverToggle('lpLayersBtn', 'lpLayersPopover');
+
+  document.querySelectorAll('[data-close-popover]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.getAttribute('data-close-popover');
+      const pop = targetId ? document.getElementById(targetId) : null;
+      if (pop) pop.hidden = true;
+      if (targetId === 'lpDetailsPopover') document.getElementById('lpDetailsBtn')?.setAttribute('aria-expanded', 'false');
+      if (targetId === 'lpLayersPopover') document.getElementById('lpLayersBtn')?.setAttribute('aria-expanded', 'false');
+    });
+  });
+
+  // Bidirectional sync for quick-layer chips & popover switches
+  function syncLayerUI() {
+    for (const meta of LAYER_META) {
+      const active = Boolean(state.layers[meta.key]);
+      const chk = document.getElementById(meta.checkboxId);
+      if (chk) chk.checked = active;
+      const chip = document.querySelector(`[data-layer-chip="${meta.key}"]`);
+      if (chip) {
+        chip.classList.toggle('is-active', active);
+        chip.setAttribute('aria-pressed', String(active));
+      }
+    }
+  }
+
+  for (const meta of LAYER_META) {
+    const chip = document.querySelector(`[data-layer-chip="${meta.key}"]`);
+    chip?.addEventListener('click', () => {
+      state.layers[meta.key] = !state.layers[meta.key];
+      syncLayerUI();
+      drawCurrent();
+    });
+    const chk = document.getElementById(meta.checkboxId);
+    chk?.addEventListener('change', () => {
+      state.layers[meta.key] = chk.checked;
+      syncLayerUI();
+      drawCurrent();
+    });
+  }
+
+  // Camera presets (side automatically aligns perpendicular to Line of Nodes at edge-on pitch 0 deg!)
+  function setCameraPreset(presetKey) {
+    const p = CAMERA_PRESETS[presetKey];
+    if (!p) return;
+    camera.preset = p.id;
+    camera.yawDeg = p.id === 'side' ? -state.nodeAngleDeg : p.yawDeg;
+    camera.pitchDeg = p.id === 'side' ? 0 : p.pitchDeg;
+    camera.zoom = p.zoom;
+    document.querySelectorAll('[data-cam-preset]').forEach((btn) => {
+      const isActive = btn.getAttribute('data-cam-preset') === p.id;
+      btn.classList.toggle('is-active', isActive);
+      btn.setAttribute('aria-pressed', String(isActive));
+    });
+    drawCurrent();
+  }
+
+  document.querySelectorAll('[data-cam-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => setCameraPreset(btn.getAttribute('data-cam-preset')));
+  });
+
+  // Tab switching
+  function switchTab(tabKey) {
+    state.activeTab = tabKey;
+    const isImmersive = tabKey === 'stage';
+    document.body.classList.toggle('lp-immersive-tab', isImmersive);
+    closeAllPopovers();
+
+    const tabs = [
+      { key: 'stage', btnId: 'tabBtnStage', panelId: 'panelStage' },
+      { key: 'charts', btnId: 'tabBtnCharts', panelId: 'panelCharts' },
+      { key: 'missions', btnId: 'tabBtnMissions', panelId: 'panelMissions' }
+    ];
+    for (const t of tabs) {
+      const active = t.key === tabKey;
+      document.getElementById(t.btnId)?.setAttribute('aria-selected', String(active));
+      const panel = document.getElementById(t.panelId);
+      if (panel) panel.hidden = !active;
+    }
+
+    if (tabKey === 'stage') {
+      requestAnimationFrame(() => drawCurrent());
+    } else if (tabKey === 'charts') {
+      requestAnimationFrame(() => drawCharts());
+    } else if (tabKey === 'missions') {
+      renderStaticMath(document.getElementById('panelMissions'));
+    }
+  }
+
+  document.getElementById('tabBtnStage')?.addEventListener('click', () => switchTab('stage'));
+  document.getElementById('tabBtnCharts')?.addEventListener('click', () => switchTab('charts'));
+  document.getElementById('tabBtnMissions')?.addEventListener('click', () => switchTab('missions'));
+
+  // Sync sidebar controls from state
+  function syncControlsFromState(solved) {
+    if (slElongation) {
+      slElongation.value = String(state.elongationDeg);
+      slElongation.setAttribute('aria-valuetext', `${state.elongationDeg.toFixed(0)} องศา`);
+      syncSliderFill(slElongation);
+    }
+    const elVal = document.getElementById('slElongationVal');
+    if (elVal) elVal.textContent = `${state.elongationDeg.toFixed(1)}°`;
+
+    if (slLocalTime) {
+      slLocalTime.value = String(state.localTimeHours);
+      slLocalTime.setAttribute('aria-valuetext', `${formatHoursHM(state.localTimeHours)} น.`);
+      syncSliderFill(slLocalTime);
+    }
+    const ltVal = document.getElementById('slLocalTimeVal');
+    if (ltVal) ltVal.textContent = formatHoursHM(state.localTimeHours);
+
+    if (slLatitude) {
+      slLatitude.value = String(state.latitudeDeg);
+      const ns = state.latitudeDeg >= 0 ? 'N' : 'S';
+      slLatitude.setAttribute('aria-valuetext', `${Math.abs(state.latitudeDeg)} องศา${ns}`);
+      syncSliderFill(slLatitude);
+    }
+    const latVal = document.getElementById('slLatitudeVal');
+    if (latVal) latVal.textContent = `${Math.abs(state.latitudeDeg).toFixed(0)}°${state.latitudeDeg >= 0 ? 'N' : 'S'}`;
+
+    if (slNodeAngle) {
+      slNodeAngle.value = String(state.nodeAngleDeg);
+      syncSliderFill(slNodeAngle);
+    }
+    const nVal = document.getElementById('slNodeAngleVal');
+    if (nVal) nVal.textContent = `${state.nodeAngleDeg.toFixed(0)}°`;
+
+    if (slPerigeeAngle) {
+      slPerigeeAngle.value = String(state.perigeeAngleDeg);
+      syncSliderFill(slPerigeeAngle);
+    }
+    const pVal = document.getElementById('slPerigeeAngleVal');
+    if (pVal) pVal.textContent = `${state.perigeeAngleDeg.toFixed(0)}°`;
+
+    if (chkExaggerateOrbit) {
+      chkExaggerateOrbit.checked = state.orbitShape === 'exaggerated';
+    }
+
+    if (slMoonDist) {
+      slMoonDist.value = String(Math.round(solved.distanceKm));
+      syncSliderFill(slMoonDist);
+    }
+    const dVal = document.getElementById('slMoonDistVal');
+    if (dVal) dVal.textContent = `${Math.round(solved.distanceKm).toLocaleString('en-US')} km`;
+
+    if (slAge) {
+      slAge.value = solved.phase.ageDays.toFixed(2);
+      slAge.setAttribute('aria-valuetext', `${solved.phase.ageDays.toFixed(2)} วัน`);
+      syncSliderFill(slAge);
+    }
+    const ageVal = document.getElementById('lpAgeVal');
+    if (ageVal) ageVal.textContent = `${solved.phase.ageDays.toFixed(1)} วัน`;
+
+    if (chkOrbitTilt) chkOrbitTilt.checked = state.useTilt;
+    if (chkTidalLock) chkTidalLock.checked = state.tidalLocked;
+    if (chkShowSidereal) chkShowSidereal.checked = state.showSiderealCompare;
+    if (missionSelect) missionSelect.value = state.activeMissionId;
+  }
+
+  function renderDetailsContent(solved) {
+    const body = document.getElementById('lpDetailsBody');
+    if (!body) return;
+    const kPct = (solved.phase.illumination * 100).toFixed(1);
+    const f1 = texToHtml(`k = \\frac{1 - \\cos(${solved.elongationDeg.toFixed(0)}^\\circ)}{2} = ${(solved.phase.illumination).toFixed(3)}`, true);
+    const f2 = texToHtml(`\\beta = \\arcsin(\\sin ${solved.inclinationDeg.toFixed(2)}^\\circ \\cdot \\sin(${solved.elongationDeg.toFixed(0)}^\\circ - ${solved.nodeAngleDeg.toFixed(0)}^\\circ)) = ${solved.eclipse.eclipticLatDeg.toFixed(2)}^\\circ`, true);
+    body.innerHTML = `
+      <div class="lp-kpi-grid">
+        <div class="lp-kpi"><div class="lp-kpi-label">ดิถีจันทรคติไทย</div><div class="lp-kpi-val">${solved.phase.shortTh}</div></div>
+        <div class="lp-kpi"><div class="lp-kpi-label">สัดส่วนพื้นที่สว่าง</div><div class="lp-kpi-val">${kPct}%</div></div>
+        <div class="lp-kpi"><div class="lp-kpi-label">อายุจันทร์</div><div class="lp-kpi-val">${solved.phase.ageDays.toFixed(2)} วัน</div></div>
+        <div class="lp-kpi"><div class="lp-kpi-label">ขึ้น / เมอริเดียน / ตก</div><div class="lp-kpi-val" style="font-size:0.78rem;">${solved.sky.riseText} / ${solved.sky.transitText} / ${solved.sky.setText}</div></div>
+        <div class="lp-kpi"><div class="lp-kpi-label">ขนาดปรากฏจันทร์ / อาทิตย์</div><div class="lp-kpi-val" style="font-size:0.84rem;">${(solved.eclipse.moonAngDeg * 2).toFixed(3)}° / ${(solved.eclipse.sunAngDeg * 2).toFixed(3)}°</div></div>
+        <div class="lp-kpi"><div class="lp-kpi-label">สถานะอุปราคา</div><div class="lp-kpi-val" style="font-size:0.8rem;">${solved.eclipse.nameTh}</div></div>
+        <div class="lp-kpi"><div class="lp-kpi-label">สถานะน้ำขึ้น–น้ำลง</div><div class="lp-kpi-val" style="font-size:0.78rem;">${solved.tides.tideTypeTh}</div></div>
+        <div class="lp-kpi"><div class="lp-kpi-label">ระดับน้ำ ณ ผู้สังเกต</div><div class="lp-kpi-val" style="font-size:0.8rem;">${solved.tides.statusTh} (${solved.tides.observerHeightMeters >= 0 ? '+' : ''}${solved.tides.observerHeightMeters.toFixed(2)} m)</div></div>
+      </div>
+      <div class="lp-formula-box">${f1}</div>
+      <div class="lp-formula-box">${f2}</div>
+      <p style="font-size:0.76rem;color:var(--lp-muted);margin:0;">มุมเอียงเสี้ยวสว่าง (Bright-limb): <strong>${solved.sky.brightLimbAngleDeg.toFixed(1)}°</strong> • มุมชั่วโมงดวงจันทร์: <strong>${solved.sky.moonHourAngleDeg.toFixed(1)}°</strong> • คาบดาราคติ 27.32 วัน vs ดิถี 29.53 วัน</p>
+    `;
+  }
+
+  function updateChecklist(solved) {
+    const card = document.getElementById('lpChecklistCard');
+    if (!card) return;
+    const mission = LUNAR_MISSIONS.find((m) => m.id === state.activeMissionId);
+    if (!mission) {
+      card.hidden = true;
+      return;
+    }
+    card.hidden = false;
+    const res = mission.evaluate(state, solved);
+    const titleEl = document.getElementById('lpChecklistTitle');
+    const statusEl = document.getElementById('lpChecklistStatus');
+    const listEl = document.getElementById('lpChecklistList');
+    if (titleEl) titleEl.textContent = mission.plainTitle;
+    if (statusEl) {
+      statusEl.textContent = res.passed ? 'ผ่านครบทุกเงื่อนไข' : `${res.checks.filter((c) => c.met).length}/${res.checks.length}`;
+      statusEl.classList.toggle('is-passed', res.passed);
+    }
+    if (listEl) {
+      listEl.innerHTML = res.checks.map((c) => `
+        <div class="lp-check-item${c.met ? ' is-met' : ''}">
+          ${c.met ? checkSvg : circleSvg}
+          <span>${c.label}</span>
+          <span class="lp-check-detail">${c.detail}</span>
+        </div>
+      `).join('');
+    }
+  }
+
+  function applyPresetState(patch) {
+    if (!patch) return;
+    const { enableTidalBulge, ...rest } = patch;
+    Object.assign(state, rest);
+    if (enableTidalBulge) {
+      state.layers.tidalBulge = true;
+      syncLayerUI();
+    }
+  }
+
+  function activateMission(missionId) {
+    state.activeMissionId = missionId || '';
+    const mission = LUNAR_MISSIONS.find((m) => m.id === state.activeMissionId);
+    if (mission && mission.presetState) {
+      applyPresetState(mission.presetState);
+      showToast(`เริ่มภารกิจ: ระดับ ${mission.level}`);
+    }
+    drawCurrent();
+  }
+
+  document.getElementById('lpChecklistCloseBtn')?.addEventListener('click', () => {
+    state.activeMissionId = '';
+    if (missionSelect) missionSelect.value = '';
+    drawCurrent();
+  });
+
+  // Slider & input bindings
+  slElongation?.addEventListener('input', () => {
+    state.elongationDeg = wrap360(Number(slElongation.value));
+    drawCurrent();
+  });
+  slAge?.addEventListener('input', () => {
+    state.elongationDeg = ageToElongation(Number(slAge.value));
+    drawCurrent();
+  });
+  slLocalTime?.addEventListener('input', () => {
+    state.localTimeHours = wrap24(Number(slLocalTime.value));
+    drawCurrent();
+  });
+  slLatitude?.addEventListener('input', () => {
+    state.latitudeDeg = Number(slLatitude.value);
+    drawCurrent();
+  });
+  slNodeAngle?.addEventListener('input', () => {
+    state.nodeAngleDeg = wrap360(Number(slNodeAngle.value));
+    drawCurrent();
+  });
+  slPerigeeAngle?.addEventListener('input', () => {
+    state.perigeeAngleDeg = wrap360(Number(slPerigeeAngle.value));
+    if (state.orbitShape === 'circle') state.orbitShape = 'exaggerated';
+    drawCurrent();
+  });
+  chkExaggerateOrbit?.addEventListener('change', () => {
+    state.orbitShape = chkExaggerateOrbit.checked ? 'exaggerated' : 'real';
+    drawCurrent();
+  });
+  slMoonDist?.addEventListener('input', () => {
+    state.distanceKm = Number(slMoonDist.value);
+    state.orbitShape = null; // manual override via slider
+    drawCurrent();
+  });
+  chkOrbitTilt?.addEventListener('change', () => {
+    state.useTilt = chkOrbitTilt.checked;
+    drawCurrent();
+  });
+  chkTidalLock?.addEventListener('change', () => {
+    state.tidalLocked = chkTidalLock.checked;
+    drawCurrent();
+  });
+  chkShowSidereal?.addEventListener('change', () => {
+    state.showSiderealCompare = chkShowSidereal.checked;
+    drawCurrent();
+  });
+
+  document.querySelectorAll('[data-orbit-snap]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const snap = btn.getAttribute('data-orbit-snap');
+      if (snap === 'perigee') {
+        state.orbitShape = chkExaggerateOrbit?.checked ? 'exaggerated' : 'real';
+        state.perigeeAngleDeg = wrap360(state.elongationDeg);
+      } else if (snap === 'apogee') {
+        state.orbitShape = chkExaggerateOrbit?.checked ? 'exaggerated' : 'real';
+        state.perigeeAngleDeg = wrap360(state.elongationDeg - 180);
+      } else if (snap === 'circle') {
+        state.orbitShape = 'circle';
+      }
+      drawCurrent();
+    });
+  });
+
+  document.querySelectorAll('[data-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.getAttribute('data-preset');
+      const p = PRESETS[key];
+      if (!p) return;
+      applyPresetState(p);
+      document.querySelectorAll('[data-preset]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      drawCurrent();
+      showToast(`ตั้งค่า: ${btn.textContent}`);
+    });
+  });
+
+  // Transport controls
+  const playBtn = document.getElementById('lpPlayBtn');
+  const playIcon = document.getElementById('lpPlayIcon');
+  const pauseIcon = document.getElementById('lpPauseIcon');
+  const playLabel = document.getElementById('lpPlayLabel');
+  const speedBtn = document.getElementById('lpSpeedBtn');
+
+  function setPlaying(playing) {
+    state.playing = playing;
+    playBtn?.setAttribute('aria-pressed', String(playing));
+    if (playIcon) playIcon.hidden = playing;
+    if (pauseIcon) pauseIcon.hidden = !playing;
+    if (playLabel) playLabel.textContent = playing ? 'หยุด' : 'เล่น';
+  }
+  playBtn?.addEventListener('click', () => setPlaying(!state.playing));
+
+  speedBtn?.addEventListener('click', () => {
+    state.speedIdx = (state.speedIdx + 1) % SPEEDS.length;
+    speedBtn.textContent = `${SPEEDS[state.speedIdx]}×`;
+  });
+
+  document.getElementById('lpResetBtn')?.addEventListener('click', () => {
+    setPlaying(false);
+    Object.assign(state, {
+      elongationDeg: DEFAULT_STATE.elongationDeg,
+      localTimeHours: DEFAULT_STATE.localTimeHours,
+      latitudeDeg: DEFAULT_STATE.latitudeDeg,
+      useTilt: true,
+      nodeAngleDeg: DEFAULT_STATE.nodeAngleDeg,
+      distanceKm: MEAN_DISTANCE_KM,
+      tidalLocked: true,
+      showSiderealCompare: false
+    });
+    setCameraPreset('3d');
+    showToast('รีเซ็ตมุมกล้องและพารามิเตอร์แล้ว');
+  });
+
+  document.getElementById('lpZoomInBtn')?.addEventListener('click', () => {
+    camera.zoom = Math.min(2.1, camera.zoom + 0.14);
+    drawCurrent();
+  });
+  document.getElementById('lpZoomOutBtn')?.addEventListener('click', () => {
+    camera.zoom = Math.max(0.58, camera.zoom - 0.14);
+    drawCurrent();
+  });
+
+  // Render Mission & Problem Cards
+  function renderMissionsAndProblems() {
+    const missionGrid = document.getElementById('lpMissionGrid');
+    if (missionGrid) {
+      missionGrid.innerHTML = LUNAR_MISSIONS.map((m) => `
+        <article class="gg-glass-card lp-mission-card">
+          <span class="lp-tag">ภารกิจระดับ ${m.level}</span>
+          <h3>${m.plainTitle}</h3>
+          <p>${m.desc}</p>
+          <div style="margin-top:auto;padding-top:0.3rem;">
+            <button type="button" class="lp-btn-primary" data-start-mission="${m.id}">เริ่มภารกิจบนเวที</button>
+          </div>
+        </article>
+      `).join('');
+      missionGrid.querySelectorAll('[data-start-mission]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activateMission(btn.getAttribute('data-start-mission'));
+          switchTab('stage');
+        });
+      });
+    }
+
+    const probGrid = document.getElementById('lpProblemGrid');
+    if (probGrid) {
+      probGrid.innerHTML = LUNAR_PROBLEMS.map((p, idx) => `
+        <article class="gg-glass-card lp-mission-card" data-problem-card="${p.id}">
+          <span class="lp-tag">${p.tag} • ข้อ ${idx + 1}</span>
+          <h3>${p.plainTitle}</h3>
+          <p>${renderMixedHtml(p.prompt)}</p>
+          <div class="lp-choices">
+            ${p.choices.map((ch, cIdx) => `<button type="button" class="lp-choice-btn" data-prob="${p.id}" data-choice="${cIdx}">${renderMixedHtml(ch)}</button>`).join('')}
+          </div>
+          <div class="lp-explanation" id="exp-${p.id}" hidden></div>
+          <div style="margin-top:auto;padding-top:0.2rem;">
+            <button type="button" class="lp-mini-btn" data-sim-prob="${p.id}">จำลองโจทย์นี้บนเวที</button>
+          </div>
+        </article>
+      `).join('');
+
+      probGrid.querySelectorAll('[data-choice]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const probId = btn.getAttribute('data-prob');
+          const cIdx = Number(btn.getAttribute('data-choice'));
+          const prob = LUNAR_PROBLEMS.find((item) => item.id === probId);
+          if (!prob) return;
+          const card = probGrid.querySelector(`[data-problem-card="${probId}"]`);
+          card?.querySelectorAll('[data-choice]').forEach((b) => {
+            b.classList.remove('is-correct', 'is-wrong');
+            const idx = Number(b.getAttribute('data-choice'));
+            if (idx === prob.correctIdx) b.classList.add('is-correct');
+            else if (idx === cIdx && cIdx !== prob.correctIdx) b.classList.add('is-wrong');
+          });
+          const exp = document.getElementById(`exp-${probId}`);
+          if (exp) {
+            exp.hidden = false;
+            exp.innerHTML = `<strong>${cIdx === prob.correctIdx ? 'ถูกต้อง' : 'ลองดูคำอธิบาย'}</strong>: ${renderMixedHtml(prob.explanation)}`;
+          }
+        });
+      });
+
+      probGrid.querySelectorAll('[data-sim-prob]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const prob = LUNAR_PROBLEMS.find((item) => item.id === btn.getAttribute('data-sim-prob'));
+          if (!prob?.simState) return;
+          applyPresetState(prob.simState);
+          state.activeMissionId = '';
+          switchTab('stage');
+          showToast('โหลดสถานการณ์จากโจทย์แล้ว');
+        });
+      });
+    }
+  }
+
+  // Canvas draw functions
+  function getLayoutOpts(width) {
+    const isDesktop = width >= 1100 && window.innerHeight >= 600;
+    const sidebarEl = document.getElementById('controlPanel');
+    const sidebarOpen = width >= 1024 && Boolean(sidebarEl && sidebarEl.classList.contains('is-open'));
+    let leftOffset = 0;
+    if (sidebarOpen) {
+      const sRect = sidebarEl.getBoundingClientRect();
+      leftOffset = sRect.width > 0 ? Math.max(0, Math.round(sRect.right) + 12) : 316;
+    }
+    const isDark = document.documentElement.classList.contains('dark')
+      || document.documentElement.getAttribute('data-color-mode') === 'dark';
+    const overlays = document.querySelector('.lp-stage-overlays');
+    const topSafe = overlays ? Math.max(86, overlays.getBoundingClientRect().height + 10) : 98;
+    const bottomSafe = isDesktop ? 82 : 144;
+    return {
+      leftOffset,
+      topSafe,
+      bottomSafe,
+      isDark
+    };
+  }
+
+  function drawCurrent() {
+    const solved = solveLunarState(state);
+    syncControlsFromState(solved);
+
+    const hudSummary = document.getElementById('lpHudSummary');
+    if (hudSummary) {
+      const tideSnippet = state.layers.tidalBulge ? ` • ${solved.tides.statusTh} (${solved.tides.tideType === 'neap' ? 'น้ำตาย' : solved.tides.tideType === 'king' ? 'King Tide' : solved.tides.tideType === 'spring' ? 'น้ำเกิด' : 'ปานกลาง'})` : '';
+      hudSummary.textContent = `${solved.phase.shortTh} • สว่าง ${(solved.phase.illumination * 100).toFixed(0)}% • ψ ${solved.elongationDeg.toFixed(0)}° • ขึ้น ${solved.sky.riseText} / ตก ${solved.sky.setText}${tideSnippet}`;
+    }
+    const badge = document.getElementById('lpEclipseBadge');
+    if (badge) {
+      badge.hidden = !solved.eclipse.isEclipse;
+      badge.textContent = solved.eclipse.nameTh;
+      badge.classList.toggle('is-lunar', solved.eclipse.isLunar);
+    }
+
+    updateChecklist(solved);
+
+    const detPop = document.getElementById('lpDetailsPopover');
+    if (detPop && !detPop.hidden) {
+      renderDetailsContent(solved);
+    }
+
+    if (state.activeTab === 'charts') {
+      drawCharts(solved);
+      return;
+    }
+
+    if (!canvas || !ctx) return;
+    const rect = canvas.getBoundingClientRect();
+    const width = Math.max(240, Math.round(rect.width || window.innerWidth));
+    const height = Math.max(240, Math.round(rect.height || window.innerHeight));
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+
+    if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    renderLunarStage(ctx, width, height, state, solved, camera, getLayoutOpts(width));
+  }
+
+  function drawCharts(solved = solveLunarState(state)) {
+    const curve = computeMonthlyCurve({
+      nodeAngleDeg: state.nodeAngleDeg,
+      inclinationDeg: solved.inclinationDeg,
+      distanceKm: solved.distanceKm,
+      samples: 144
+    });
+    const dailyCurve = computeDailyTideCurve({
+      elongationDeg: solved.elongationDeg,
+      distanceKm: solved.distanceKm,
+      samples: 96
+    });
+    renderIlluminationChart(document.getElementById('lpIllumChart'), state, solved, curve);
+    renderNodeLatitudeChart(document.getElementById('lpNodeChart'), state, solved, curve);
+    renderTideChart(document.getElementById('lpTideChart'), state, solved, dailyCurve);
+  }
+
+  // Pointer drag orbit & two-finger pinch-zoom on Canvas
+  if (canvas) {
+    const activePointers = new Map();
+    let lastPinchDist = null;
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+
+    canvas.addEventListener('pointerdown', (e) => {
+      canvas.setPointerCapture?.(e.pointerId);
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size === 1) {
+        dragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        canvas.classList.add('is-dragging');
+      } else if (activePointers.size === 2) {
+        const pts = [...activePointers.values()];
+        lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      }
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size === 2) {
+        const pts = [...activePointers.values()];
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        if (lastPinchDist && lastPinchDist > 8) {
+          camera.zoom = Math.max(0.58, Math.min(2.1, camera.zoom * (dist / lastPinchDist)));
+          drawCurrent();
+        }
+        lastPinchDist = dist;
+        return;
+      }
+
+      if (!dragging) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      camera.yawDeg = (camera.yawDeg + dx * 0.45) % 360;
+      camera.pitchDeg = Math.max(-25, Math.min(89, camera.pitchDeg + dy * 0.35));
+      drawCurrent();
+    });
+
+    const endPtr = (e) => {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) lastPinchDist = null;
+      if (activePointers.size === 0) {
+        dragging = false;
+        canvas.classList.remove('is-dragging');
+      }
+    };
+    canvas.addEventListener('pointerup', endPtr);
+    canvas.addEventListener('pointercancel', endPtr);
+
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const delta = e.deltaY > 0 ? -0.08 : 0.08;
+      camera.zoom = Math.max(0.58, Math.min(2.1, camera.zoom + delta));
+      drawCurrent();
+    }, { passive: false });
+  }
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', (e) => {
+    const tag = e.target?.tagName?.toLowerCase();
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+    if (e.code === 'Space') {
+      e.preventDefault();
+      setPlaying(!state.playing);
+    } else if (e.key === '1') {
+      setCameraPreset('3d');
+    } else if (e.key === '2') {
+      setCameraPreset('side');
+    } else if (e.key === '3') {
+      setCameraPreset('north');
+    } else if (e.key === '4') {
+      setCameraPreset('horizon');
+    } else if (e.key === 'Escape') {
+      closeAllPopovers();
+    }
+  });
+
+  // Resize & sidebar transition redraws
+  const ro = typeof ResizeObserver === 'function'
+    ? new ResizeObserver(() => drawCurrent())
+    : null;
+  if (ro && canvas?.parentElement) ro.observe(canvas.parentElement);
+  window.addEventListener('resize', () => drawCurrent());
+  document.getElementById('controlPanel')?.addEventListener('transitionend', () => drawCurrent());
+  document.getElementById('ggSidebarToggleBtn')?.addEventListener('click', () => {
+    setTimeout(() => drawCurrent(), 40);
+    setTimeout(() => drawCurrent(), 300);
+  });
+
+  // Animation loop
+  let lastTs = performance.now();
+  function tick(ts) {
+    const dt = Math.min(0.08, Math.max(0, (ts - lastTs) / 1000));
+    lastTs = ts;
+    if (state.playing) {
+      const solvedNow = solveLunarState(state);
+      const rateDegPerSec = 14 * SPEEDS[state.speedIdx] * solvedNow.keplerSpeedFactor;
+      state.elongationDeg = wrap360(state.elongationDeg + dt * rateDegPerSec);
+      drawCurrent();
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  // KaTeX delayed load refresh
+  window.addEventListener('load', () => {
+    renderStaticMath(document);
+    renderMissionsAndProblems();
+    const detPop = document.getElementById('lpDetailsPopover');
+    if (detPop && !detPop.hidden) renderDetailsContent(solveLunarState(state));
+  });
+
+  // Register Offline Service Worker
+  if ('serviceWorker' in navigator && /^https?:$/i.test(window.location.protocol)) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {
+      // ignore SW registration failure in local/restricted previews
+    });
+  }
+
+  // Initial render
+  syncLayerUI();
+  renderStaticMath(document);
+  renderMissionsAndProblems();
+  drawCurrent();
+
+  return { state, camera, sidebarApi };
+}

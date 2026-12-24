@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="th" class="dark" data-color-mode="dark" data-sim-category="astronomy">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#060b19">
+  <meta name="description" content="ห้องปฏิบัติการจำลองดิถีดวงจันทร์ ข้างขึ้น-ข้างแรม สุริยุปราคา จันทรุปราคา ระนาบโหนด 5.1° และท้องฟ้าผู้สังเกตบนโลก">
+  <title>ดิถีดวงจันทร์และอุปราคา — Lunar Phases &amp; Eclipses Lab</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" integrity="sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG" crossorigin="anonymous">
+  <link rel="stylesheet" href="./share/aurora-shell.css?v=7">
+  <link rel="stylesheet" href="./styles/main.css?v=5">
+</head>
+<body class="lp-immersive-tab">
+  <header class="app-header gg-topbar">
+    <div class="gg-topbar-left">
+      <button type="button" id="ggSidebarToggleBtn" class="gg-menu-pill" aria-expanded="true" aria-controls="controlPanel" title="ซ่อน/แสดงแผงพารามิเตอร์ด้านซ้าย">
+        <svg class="gg-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="18" x2="20" y2="18"></line></svg>
+        <span class="lp-menu-label">ตั้งค่า</span>
+      </button>
+
+      <a href="./" class="gg-brand-title gg-brand-link">
+        <svg class="gg-brand-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+        </svg>
+        <span class="brand-title">ดิถีดวงจันทร์และอุปราคา</span>
+      </a>
+    </div>
+
+    <nav class="main-tabs gg-main-tabs" role="tablist" aria-label="เมนูหลัก">
+      <button type="button" class="tab-btn" role="tab" id="tabBtnStage" aria-selected="true" aria-controls="panelStage">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 3a9 9 0 0 0 0 18"></path></svg>
+        <span class="gg-tab-label-desktop">เวทีจำลอง 3 มิติ</span>
+        <span class="gg-tab-label-mobile">เวที</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" id="tabBtnCharts" aria-selected="false" aria-controls="panelCharts">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"></path><path d="m7 15 4-4 4 3 5-7"></path></svg>
+        <span class="gg-tab-label-desktop">กราฟความสว่าง &amp; โหนด</span>
+        <span class="gg-tab-label-mobile">กราฟ</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" id="tabBtnMissions" aria-selected="false" aria-controls="panelMissions">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+        <span class="gg-tab-label-desktop">ภารกิจ &amp; โจทย์ฝึกหัด</span>
+        <span class="gg-tab-label-mobile">ภารกิจ</span>
+      </button>
+    </nav>
+
+    <div class="gg-topbar-right header-actions">
+      <button type="button" id="nightVisionBtn" class="gg-icon-btn" hidden data-disable-night-vision="true" aria-hidden="true" tabindex="-1" aria-label="โหมดไฟฉายสีแดง">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle></svg>
+      </button>
+
+      <button type="button" id="ggColorModeBtn" class="gg-icon-btn" aria-label="สลับโหมดสว่างหรือมืด" title="สลับโหมดสว่าง/มืด">
+        <svg class="gg-theme-icon-sun gg-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2m-7.07-14.93 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+        <svg class="gg-theme-icon-moon gg-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+        </svg>
+      </button>
+
+      <button type="button" class="gg-icon-btn" id="openGuideBtn" aria-label="เปิดคู่มือและสูตรดาราศาสตร์" title="คู่มือและสรุปสูตร">
+        <svg class="gg-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"></circle>
+          <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+          <path d="M12 17h.01"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Overlay Aurora Sidebar -->
+  <aside id="controlPanel" class="gg-aurora-sidebar" aria-label="แผงควบคุมพารามิเตอร์ดวงจันทร์และอุปราคา">
+    <div class="gg-aurora-surface">
+      <div class="gg-aurora-glow" aria-hidden="true"></div>
+      <div class="gg-sidebar-header">
+        <h2 class="gg-sidebar-title">พารามิเตอร์การโคจร</h2>
+        <button type="button" id="ggSidebarCloseBtn" class="gg-icon-btn" aria-label="ปิดแผงควบคุม">
+          <svg class="gg-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+        </button>
+      </div>
+      <div class="gg-sidebar-body" id="lpSidebarBody">
+        <!-- Quick Presets -->
+        <div class="gg-rpg-card lp-card">
+          <h3 class="lp-card-title">ทางลัดดิถีและอุปราคา</h3>
+          <div class="lp-preset-grid" id="lpPresetGrid">
+            <button type="button" class="lp-preset-btn" data-preset="new">จันทร์ดับ</button>
+            <button type="button" class="lp-preset-btn" data-preset="first-quarter">ขึ้น 8 ค่ำ</button>
+            <button type="button" class="lp-preset-btn" data-preset="full">จันทร์เพ็ญ</button>
+            <button type="button" class="lp-preset-btn" data-preset="last-quarter">แรม 8 ค่ำ</button>
+            <button type="button" class="lp-preset-btn is-accent" data-preset="solar-total">สุริยุปราคาเต็มดวง</button>
+            <button type="button" class="lp-preset-btn is-accent" data-preset="solar-annular">สุริยุปราคาวงแหวน</button>
+            <button type="button" class="lp-preset-btn is-accent" data-preset="lunar-total" style="grid-column: 1 / -1;">จันทรุปราคาเต็มดวง (สีแดงอิฐ)</button>
+            <button type="button" class="lp-preset-btn" data-preset="spring-tide">น้ำเกิด (Spring)</button>
+            <button type="button" class="lp-preset-btn" data-preset="neap-tide">น้ำตาย (Neap)</button>
+          </div>
+        </div>
+
+        <!-- Primary Sliders -->
+        <div class="gg-rpg-card lp-card">
+          <h3 class="lp-card-title">ตำแหน่งดวงจันทร์และผู้สังเกต</h3>
+
+          <div class="lp-field">
+            <div class="lp-field-head">
+              <label for="slElongation">มุมห่างจากดวงอาทิตย์ (<span data-latex="\psi">ψ</span>)</label>
+              <span class="lp-val" id="slElongationVal">45°</span>
+            </div>
+            <input type="range" id="slElongation" min="0" max="360" step="0.5" value="45">
+          </div>
+
+          <div class="lp-field">
+            <div class="lp-field-head">
+              <label for="slLocalTime">เวลาท้องถิ่นของผู้สังเกต</label>
+              <span class="lp-val" id="slLocalTimeVal">19:30</span>
+            </div>
+            <input type="range" id="slLocalTime" min="0" max="24" step="0.25" value="19.5">
+          </div>
+
+          <div class="lp-field">
+            <div class="lp-field-head">
+              <label for="slLatitude">ละติจูดผู้สังเกต (<span data-latex="\phi">φ</span>)</label>
+              <span class="lp-val" id="slLatitudeVal">15°N</span>
+            </div>
+            <input type="range" id="slLatitude" min="-60" max="60" step="1" value="15">
+          </div>
+        </div>
+
+        <!-- Eclipse & Orbital Nodes Card -->
+        <div class="gg-rpg-card lp-card">
+          <h3 class="lp-card-title">ระนาบโหนดและระยะวงโคจร</h3>
+
+          <label class="lp-switch-row" for="chkOrbitTilt">
+            <span>เอียงระนาบวงโคจร 5.145° (ตามจริง)</span>
+            <input type="checkbox" class="lp-toggle" id="chkOrbitTilt" checked>
+          </label>
+
+          <div class="lp-field">
+            <div class="lp-field-head">
+              <label for="slNodeAngle">มุมแนวโหนดขึ้น (<span data-latex="\Omega">Ω</span>)</label>
+              <span class="lp-val" id="slNodeAngleVal">45°</span>
+            </div>
+            <input type="range" id="slNodeAngle" min="0" max="360" step="1" value="45">
+          </div>
+
+          <label class="lp-switch-row" for="chkExaggerateOrbit">
+            <span>เน้นความรีวงโคจรให้เห็นชัด</span>
+            <input type="checkbox" class="lp-toggle" id="chkExaggerateOrbit" checked>
+          </label>
+
+          <div class="lp-field">
+            <div class="lp-field-head">
+              <label for="slPerigeeAngle">มุมจุดใกล้โลกสุด (<span data-latex="\varpi">ϖ</span>)</label>
+              <span class="lp-val" id="slPerigeeAngleVal">0°</span>
+            </div>
+            <input type="range" id="slPerigeeAngle" min="0" max="360" step="1" value="0">
+          </div>
+
+          <div class="lp-field">
+            <div class="lp-field-head">
+              <label for="slMoonDist">ระยะโลก–ดวงจันทร์ (<span data-latex="d_M">dM</span>)</label>
+              <span class="lp-val" id="slMoonDistVal">384,400 km</span>
+            </div>
+            <input type="range" id="slMoonDist" min="356500" max="406700" step="500" value="384400">
+            <div class="lp-dist-chips">
+              <button type="button" class="lp-mini-btn" data-orbit-snap="perigee">Perigee</button>
+              <button type="button" class="lp-mini-btn" data-orbit-snap="circle">วงกลมเฉลี่ย</button>
+              <button type="button" class="lp-mini-btn" data-orbit-snap="apogee">Apogee</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Collapsible Advanced Section (auto-collapsed on narrow mobile) -->
+        <details id="lpAdvancedDetails" class="gg-rpg-card lp-card lp-details" open>
+          <summary class="lp-details-summary">
+            <span>การหมุนรอบตัวเอง &amp; ภารกิจด่วน</span>
+            <span class="lp-details-chev" aria-hidden="true">▸</span>
+          </summary>
+          <div class="lp-details-body">
+            <label class="lp-switch-row" for="chkTidalLock">
+              <span>หมุนพ้องคาบ (Tidal Locking)</span>
+              <input type="checkbox" class="lp-toggle" id="chkTidalLock" checked>
+            </label>
+
+            <label class="lp-switch-row" for="chkShowSiderealCompare">
+              <span>เทียบคาบดาราคติ vs ดิถี</span>
+              <input type="checkbox" class="lp-toggle" id="chkShowSiderealCompare">
+            </label>
+
+            <div class="lp-field" style="margin-top:0.4rem;">
+              <label for="lpMissionSelect" class="lp-select-label">เลือกภารกิจเช็กลิสต์</label>
+              <select id="lpMissionSelect" class="lp-select">
+                <option value="">-- สำรวจอิสระ (ไม่เลือกภารกิจ) --</option>
+              </select>
+            </div>
+          </div>
+        </details>
+
+        <div id="ggLabSwitcherSlot" class="gg-lab-switcher-slot"></div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="lp-workspace">
+    <!-- TAB 1: IMMERSIVE STAGE -->
+    <section id="panelStage" class="lp-tab-panel lp-stage-panel" role="tabpanel" aria-labelledby="tabBtnStage">
+      <div class="lp-canvas-wrap">
+        <canvas id="lpCanvas" aria-label="เวทีจำลองดิถีดวงจันทร์และอุปราคา 3 มิติ"></canvas>
+      </div>
+
+      <div class="lp-stage-overlays">
+        <!-- Floating Top HUD Pill -->
+        <div class="lp-hud-pill" id="lpHudPill">
+          <span class="lp-hud-text" id="lpHudSummary">กำลังคำนวณ...</span>
+          <span class="lp-eclipse-badge" id="lpEclipseBadge" hidden></span>
+          <button type="button" class="lp-hud-btn" id="lpDetailsBtn" aria-expanded="false" aria-controls="lpDetailsPopover">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>
+            <span>สมการ</span>
+          </button>
+        </div>
+
+        <!-- Unified Compact Toolbar: Camera Switch + Quick Layer Filter Chips -->
+        <div class="lp-chip-bar-wrap">
+          <div class="lp-unified-toolbar" role="toolbar" aria-label="สลับมุมกล้องและตัวกรองชั้นข้อมูล">
+            <div class="lp-cam-bar" id="lpCamBar" role="group" aria-label="สลับมุมกล้อง">
+              <button type="button" class="lp-cam-btn is-active" data-cam-preset="3d" aria-pressed="true">มุม 3 มิติ</button>
+              <button type="button" class="lp-cam-btn" data-cam-preset="side" aria-pressed="false">ด้านข้าง 5.1°</button>
+              <button type="button" class="lp-cam-btn" data-cam-preset="north" aria-pressed="false">ขั้วเหนือ</button>
+              <button type="button" class="lp-cam-btn" data-cam-preset="horizon" aria-pressed="false">ท้องฟ้าผู้สังเกต</button>
+            </div>
+            <span class="lp-chip-sep" aria-hidden="true"></span>
+            <div class="lp-chip-bar" id="lpQuickLayerChips" role="group" aria-label="ตัวกรองชั้นข้อมูลด่วน">
+              <button type="button" class="lp-chip is-active" data-layer-chip="sunShadow" aria-pressed="true">แสงอาทิตย์และกรวยเงา</button>
+              <button type="button" class="lp-chip is-active" data-layer-chip="horizonDisc" aria-pressed="true">แผ่นขอบฟ้าผู้สังเกต</button>
+              <button type="button" class="lp-chip is-active" data-layer-chip="elongation" aria-pressed="true">มุมห่างและสัดส่วนสว่าง</button>
+              <button type="button" class="lp-chip is-active" data-layer-chip="nodePlane" aria-pressed="true">ระนาบโหนด 5.1°</button>
+              <button type="button" class="lp-chip is-active" data-layer-chip="tidalFlag" aria-pressed="true">ธงพิสูจน์การหมุนรอบตัวเอง</button>
+              <button type="button" class="lp-chip" data-layer-chip="tidalBulge" aria-pressed="false">กระเปาะน้ำขึ้น-น้ำลง</button>
+              <button type="button" class="lp-chip" id="lpLayersBtn" aria-expanded="false" aria-controls="lpLayersPopover">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+                <span>ชั้นข้อมูล</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Compact Live Mission Checklist Card -->
+        <div class="lp-checklist-card" id="lpChecklistCard" hidden>
+          <div class="lp-checklist-head">
+            <strong id="lpChecklistTitle">ภารกิจ</strong>
+            <div style="display:inline-flex;align-items:center;gap:0.4rem;">
+              <span class="lp-checklist-status" id="lpChecklistStatus"></span>
+              <button type="button" class="lp-mini-btn" id="lpChecklistCloseBtn" aria-label="ปิดภารกิจ">ปิด</button>
+            </div>
+          </div>
+          <div class="lp-checklist-list" id="lpChecklistList"></div>
+        </div>
+      </div>
+
+      <!-- Dismissible First-Time Onboarding Tip (floating above bottom dock) -->
+      <div class="lp-first-tip" id="lpFirstTimeTip" hidden role="status">
+        <span>ลากเพื่อหมุนมุมมอง 3 มิติ • ถ่างสองนิ้วเพื่อซูม • แตะชิปด้านบนเพื่อเปิด/ปิดชั้นข้อมูล</span>
+        <button type="button" id="lpTipCloseBtn" class="lp-tip-close" aria-label="ซ่อนคำแนะนำ">×</button>
+      </div>
+
+      <!-- Floating Bottom Control Dock -->
+      <div class="lp-dock-wrap">
+        <div class="lp-dock" id="lpControlDock">
+          <button type="button" class="lp-dock-btn is-primary" id="lpPlayBtn" aria-pressed="false" title="เล่น/หยุดแอนิเมชัน (Space)">
+            <svg id="lpPlayIcon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+            <svg id="lpPauseIcon" viewBox="0 0 24 24" fill="currentColor" hidden aria-hidden="true"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+            <span id="lpPlayLabel" class="lp-dock-label">เล่น</span>
+          </button>
+
+          <button type="button" class="lp-dock-btn" id="lpSpeedBtn" title="เปลี่ยนความเร็วการโคจร">1×</button>
+
+          <div class="lp-progress-group">
+            <input type="range" id="lpAgeSlider" min="0" max="29.53" step="0.05" value="3.69" aria-label="อายุจันทร์ 0 ถึง 29.53 วัน">
+            <span class="lp-progress-label" id="lpAgeVal">3.7 วัน</span>
+          </div>
+
+          <button type="button" class="lp-dock-btn" id="lpResetBtn" title="รีเซ็ตมุมกล้องและค่าเริ่มต้น">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg>
+            <span>รีเซ็ต</span>
+          </button>
+
+          <button type="button" class="lp-dock-btn lp-zoom-btn" id="lpZoomOutBtn" aria-label="ย่อมุมมอง">−</button>
+          <button type="button" class="lp-dock-btn lp-zoom-btn" id="lpZoomInBtn" aria-label="ขยายมุมมอง">+</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: CHARTS -->
+    <section id="panelCharts" class="lp-tab-panel" role="tabpanel" aria-labelledby="tabBtnCharts" hidden>
+      <div class="lp-page-container">
+        <div class="lp-page-header">
+          <h1>กราฟความสว่าง (<span data-latex="k">k</span>) &amp; ละติจูดสุริยวิถีเทียบแนวโหนด</h1>
+          <p>สังเกตช่วงเวลาที่เกิดสุริยุปราคาและจันทรุปราคา (Eclipse Season) เมื่อแนวจันทร์ดับหรือจันทร์เพ็ญตัดใกล้ระนาบโหนด</p>
+        </div>
+        <div class="lp-chart-grid">
+          <div class="gg-glass-card lp-chart-card">
+            <h2>สัดส่วนพื้นที่สว่าง (<span data-latex="k = \frac{1 - \cos\psi}{2}">k = (1 − cos ψ)/2</span>)</h2>
+            <p>เส้นสีฟ้า = สัดส่วนสว่าง (%) | จุดเหลือง/แดง = วันเกิดอุปราคา | เส้นประ = อายุจันทร์ปัจจุบัน</p>
+            <canvas id="lpIllumChart" class="lp-chart-canvas" role="img" aria-label="กราฟสัดส่วนพื้นที่สว่างดวงจันทร์เทียบอายุจันทร์"></canvas>
+          </div>
+          <div class="gg-glass-card lp-chart-card">
+            <h2>ละติจูดสุริยวิถี (<span data-latex="\beta = \arcsin(\sin i \cdot \sin(\psi - \Omega))">β = arcsin(sin i · sin(ψ − Ω))</span>)</h2>
+            <p>แถบสีแสดงขอบเขตหน้าต่างอุปราคา หากจันทร์ดับ/จันทร์เพ็ญอยู่ในแถบนี้จะเกิดอุปราคาจริง</p>
+            <canvas id="lpNodeChart" class="lp-chart-canvas" role="img" aria-label="กราฟละติจูดสุริยวิถีและหน้าต่างเกิดอุปราคา"></canvas>
+          </div>
+          <div class="gg-glass-card lp-chart-card" style="grid-column: 1 / -1;">
+            <h2>ระดับน้ำขึ้น–น้ำลงในรอบ 1 วันจันทรคติ (24 ชม. 50 นาที)</h2>
+            <p>เปรียบเทียบคลื่นน้ำขึ้นวันละ 2 ครั้ง เทียบกับกรอบแอมพลิจูดน้ำเกิด (Spring Tide) และน้ำตาย (Neap Tide)</p>
+            <canvas id="lpTideChart" class="lp-chart-canvas" role="img" aria-label="กราฟระดับน้ำขึ้นลงในรอบวันจันทรคติ"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: MISSIONS & PROBLEMS -->
+    <section id="panelMissions" class="lp-tab-panel" role="tabpanel" aria-labelledby="tabBtnMissions" hidden>
+      <div class="lp-page-container">
+        <div class="lp-page-header">
+          <h1>ภารกิจเช็กลิสต์ &amp; คลังโจทย์ สสวท. / สอวน.</h1>
+          <p>กดเริ่มภารกิจเพื่อเปิดเช็กลิสต์เรียลไทม์บนเวทีจำลอง หรือฝึกทำโจทย์คำนวณและแนวคิดสำคัญพร้อมปุ่ม “จำลองโจทย์นี้บนเวที”</p>
+        </div>
+
+        <h2 class="lp-section-title">ภารกิจทดลองโต้ตอบ (5 ระดับ)</h2>
+        <div class="lp-mission-grid" id="lpMissionGrid"></div>
+
+        <h2 class="lp-section-title">คลังโจทย์คำนวณ &amp; วิเคราะห์ (สสวท. / สอวน.)</h2>
+        <div class="lp-mission-grid" id="lpProblemGrid"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Popover: Equations & Live Telemetry -->
+  <div id="lpDetailsPopover" class="lp-popover" hidden role="dialog" aria-label="สมการและข้อมูลดิถีเรียลไทม์">
+    <div class="lp-popover-head">
+      <h3 class="lp-popover-title">สมการ &amp; ข้อมูลดาราศาสตร์เรียลไทม์</h3>
+      <button type="button" class="lp-popover-close" data-close-popover="lpDetailsPopover" aria-label="ปิด">×</button>
+    </div>
+    <div id="lpDetailsBody"></div>
+  </div>
+
+  <!-- Popover: Mirrored Layer Switches -->
+  <div id="lpLayersPopover" class="lp-popover" hidden role="dialog" aria-label="ชั้นข้อมูลบนเวที" style="width: min(320px, calc(100vw - 24px));">
+    <div class="lp-popover-head">
+      <h3 class="lp-popover-title">ชั้นข้อมูลบนแคนวาส</h3>
+      <button type="button" class="lp-popover-close" data-close-popover="lpLayersPopover" aria-label="ปิด">×</button>
+    </div>
+    <div class="lp-layer-list">
+      <label class="lp-switch-row" for="chkLayerSunShadow"><span>แสงอาทิตย์และกรวยเงา</span><input type="checkbox" class="lp-toggle" id="chkLayerSunShadow" checked></label>
+      <label class="lp-switch-row" for="chkLayerHorizonDisc"><span>แผ่นขอบฟ้าผู้สังเกต</span><input type="checkbox" class="lp-toggle" id="chkLayerHorizonDisc" checked></label>
+      <label class="lp-switch-row" for="chkLayerElongation"><span>มุมห่างและสัดส่วนสว่าง</span><input type="checkbox" class="lp-toggle" id="chkLayerElongation" checked></label>
+      <label class="lp-switch-row" for="chkLayerNodePlane"><span>ระนาบโหนด 5.1°</span><input type="checkbox" class="lp-toggle" id="chkLayerNodePlane" checked></label>
+      <label class="lp-switch-row" for="chkLayerTidalFlag"><span>ธงพิสูจน์การหมุนรอบตัวเอง</span><input type="checkbox" class="lp-toggle" id="chkLayerTidalFlag" checked></label>
+      <label class="lp-switch-row" for="chkLayerTidalBulge"><span>กระเปาะน้ำขึ้น-น้ำลง</span><input type="checkbox" class="lp-toggle" id="chkLayerTidalBulge"></label>
+    </div>
+  </div>
+
+  <!-- Guide Dialog -->
+  <dialog id="guideDialog" class="guide-dialog">
+    <div class="guide-dialog-header">
+      <h2>คู่มือ &amp; สรุปสูตรดิถีดวงจันทร์และอุปราคา</h2>
+      <form method="dialog"><button type="submit" class="guide-close-btn" aria-label="ปิดคู่มือ">×</button></form>
+    </div>
+    <div class="guide-dialog-body">
+      <p><strong>สัดส่วนพื้นที่สว่าง:</strong> <span data-latex="k = \frac{1 - \cos\psi}{2}">k = (1 − cos ψ) / 2</span> เมื่อ <span data-latex="\psi">ψ</span> คือมุมห่างดวงจันทร์จากดวงอาทิตย์ (<span data-latex="0^\circ">0°</span> = จันทร์ดับ, <span data-latex="90^\circ">90°</span> = ขึ้น 8 ค่ำ, <span data-latex="180^\circ">180°</span> = จันทร์เพ็ญ, <span data-latex="270^\circ">270°</span> = แรม 8 ค่ำ)</p>
+      <ul>
+        <li><strong>คาบดาราคติ vs คาบดิถี:</strong> <span data-latex="P_{\mathrm{sid}} \approx 27.32\text{ วัน}">Psid ≈ 27.32 วัน</span>, <span data-latex="P_{\mathrm{syn}} \approx 29.53\text{ วัน}">Psyn ≈ 29.53 วัน</span> (ต่างกัน ~2.21 วัน เพราะโลกเคลื่อนที่รอบดวงอาทิตย์ไปทางเดียวกัน)</li>
+        <li><strong>ระนาบโหนด 5.145°:</strong> อุปราคาเกิดได้เฉพาะเมื่อจันทร์ดับหรือจันทร์เพ็ญอยู่ใกล้โหนดขึ้น (<span data-latex="\Omega">Ω</span>) หรือโหนดลง</li>
+        <li><strong>เต็มดวง vs วงแหวน:</strong> ใกล้โลกที่สุด (Perigee 356,500 km) เงามืดถึงผิวโลก → เต็มดวง | ไกลโลกที่สุด (Apogee 406,700 km) เงามืดสั้นกว่าผิวโลก → วงแหวน</li>
+        <li><strong>Tidal Locking:</strong> ดวงจันทร์หมุนรอบตัวเองพ้องกับคาบโคจรรอบโลก ทำให้ธงบนพื้นผิวชี้เข้าหาโลกเสมอ</li>
+      </ul>
+      <p><strong>คีย์ลัด:</strong> <code>Space</code> เล่น/หยุด • <code>1/2/3/4</code> สลับมุมกล้อง • <code>Esc</code> ปิดป๊อปโอเวอร์/แผงซ้าย</p>
+    </div>
+    <div class="guide-dialog-footer">
+      <form method="dialog"><button type="submit" class="lp-btn-primary" autofocus>เข้าใจแล้ว</button></form>
+    </div>
+  </dialog>
+
+  <div id="appToast" class="app-toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" integrity="sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE" crossorigin="anonymous"></script>
+  <script type="module">
+    import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js';
+    import { initLunarPhasesApp } from './js/app.js?v=5';
+    initLunarPhasesApp({ initAuroraSidebar, toggleColorMode });
+  </script>
+</body>
+</html>

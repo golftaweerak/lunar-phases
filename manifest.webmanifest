@@ -1,0 +1,20 @@
+{
+  "name": "ดิถีดวงจันทร์และอุปราคา — Lunar Phases & Eclipses Lab",
+  "short_name": "ดิถี & อุปราคา",
+  "description": "ห้องปฏิบัติการจำลองดิถีดวงจันทร์ ข้างขึ้น-ข้างแรม สุริยุปราคา จันทรุปราคา และท้องฟ้าผู้สังเกต ใช้งานได้แม้ออฟไลน์",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#060b19",
+  "theme_color": "#0284c7",
+  "lang": "th",
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
