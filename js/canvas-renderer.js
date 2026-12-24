@@ -39,6 +39,7 @@ import {
   drawPolyline3D,
   drawDepthCuedCurve3D,
   computeHorizonDomeLimb,
+  computeObserverElongationArc3D,
   drawDisc3D,
   drawConeFrustum3D,
   drawClampedMathPill,
@@ -1354,12 +1355,38 @@ export function drawMoonExpandedPanel(ctx, rect, solved, isDark, isHorizonMode =
     ? (psi > 180 ? solved.sky.brightLimbAngleRad - Math.PI : solved.sky.brightLimbAngleRad)
     : 0;
 
+  const moonSetBelow = isHorizonMode && !solved.sky.moon.aboveHorizon;
+  ctx.save();
+  if (moonSetBelow) ctx.globalAlpha = 0.20;
   drawMoonDiscPhase(ctx, cx, discCy, discR, psi, {
     rotationRad: rotRad,
     eclipse: solved.eclipse,
     showTexture: true,
     isDark
   });
+  ctx.restore();
+
+  if (moonSetBelow) {
+    const bw = Math.min(w - 28, 224);
+    const bh = 48;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(cx - bw / 2, discCy - bh / 2, bw, bh, 12);
+    ctx.fillStyle = isDark ? 'rgba(8, 15, 32, 0.88)' : 'rgba(15, 23, 42, 0.86)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(251, 113, 133, 0.65)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fecdd3';
+    ctx.font = '700 12.5px Kanit, Sarabun, sans-serif';
+    ctx.fillText(`ดวงจันทร์ลับขอบฟ้า (Alt ${solved.sky.moon.altDeg.toFixed(0)}°)`, cx, discCy - 9);
+    ctx.fillStyle = '#7dd3fc';
+    ctx.font = '600 11px Sarabun, sans-serif';
+    ctx.fillText(`ขึ้นเวลา ${solved.sky.riseText}`, cx, discCy + 11);
+    ctx.restore();
+  }
 
   // Mean apparent size dashed ring (Supermoon expands past / Micromoon shrinks inside!)
   ctx.save();
@@ -1393,7 +1420,7 @@ export function drawMoonExpandedPanel(ctx, rect, solved, isDark, isHorizonMode =
 
   // Bold Golden Sun direction arrow
   const isSolarEclipse = Boolean(solved.eclipse && solved.eclipse.isSolar);
-  if (!isSolarEclipse && psi > 5 && psi < 355 && Math.abs(psi - 180) > 5) {
+  if (!moonSetBelow && !isSolarEclipse && psi > 5 && psi < 355 && Math.abs(psi - 180) > 5) {
     ctx.save();
     ctx.fillStyle = isDark ? '#fbbf24' : '#d97706';
     ctx.font = `700 ${w < 340 ? 11 : 12.5}px Sarabun, sans-serif`;
@@ -1523,12 +1550,38 @@ function drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, isHori
   const discCy = y + (compact ? 78 : 96);
   const ringR = baseDiscR * 1.12;
 
+  const moonSetBelow = isHorizonMode && !solved.sky.moon.aboveHorizon;
+  ctx.save();
+  if (moonSetBelow) ctx.globalAlpha = 0.20;
   drawMoonDiscPhase(ctx, dcx, discCy, discR, psi, {
     rotationRad: rotRad,
     eclipse: solved.eclipse,
     showTexture: true,
     isDark
   });
+  ctx.restore();
+
+  if (moonSetBelow) {
+    const bw = boxW - 14;
+    const bh = 36;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(dcx - bw / 2, discCy - bh / 2, bw, bh, 9);
+    ctx.fillStyle = isDark ? 'rgba(8, 15, 32, 0.90)' : 'rgba(15, 23, 42, 0.88)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(251, 113, 133, 0.62)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fecdd3';
+    ctx.font = `700 ${compact ? 8.6 : 9.6}px Kanit, Sarabun, sans-serif`;
+    ctx.fillText(`ดวงจันทร์ลับขอบฟ้า (Alt ${solved.sky.moon.altDeg.toFixed(0)}°)`, dcx, discCy - 7);
+    ctx.fillStyle = '#7dd3fc';
+    ctx.font = `600 ${compact ? 8.4 : 9.2}px Sarabun, sans-serif`;
+    ctx.fillText(`ขึ้นเวลา ${solved.sky.riseText}`, dcx, discCy + 8);
+    ctx.restore();
+  }
 
   // Celestial compass markers around the Moon disc
   const compCol = isDark ? 'rgba(148, 163, 184, 0.92)' : 'rgba(71, 85, 105, 0.92)';
@@ -1552,7 +1605,7 @@ function drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, isHori
 
   // Golden Sun direction indicator outside bright limb
   const isSolarEclipse = Boolean(solved.eclipse && solved.eclipse.isSolar);
-  if (!isSolarEclipse && psi > 5 && psi < 355 && Math.abs(psi - 180) > 5) {
+  if (!moonSetBelow && !isSolarEclipse && psi > 5 && psi < 355 && Math.abs(psi - 180) > 5) {
     ctx.save();
     ctx.fillStyle = isDark ? '#fbbf24' : '#d97706';
     ctx.strokeStyle = isDark ? '#fbbf24' : '#d97706';
@@ -1980,18 +2033,32 @@ function renderOrbitScene(ctx, width, height, state, solved, camera, layoutOpts,
 }
 
 /**
- * Mode: Observer Horizon Dome (`horizon`) — SphericalAstronomy-grade 3D dome
+ * Mode: Observer Horizon Dome (`horizon`) — Half-Dome & Full 360° Celestial Sphere
+ * Exact 3D observer elongation angle ψ (∠Sun–O–Moon) via SLERP protractor sector.
  */
 function renderHorizonDome(ctx, width, height, state, solved, camera, layoutOpts, isDark, stageRect, expandedRect) {
+  const sky = state.skyLayers || {
+    fullSphere: false,
+    elongationArc: true,
+    diurnalPaths: true,
+    altAzArcs: false,
+    skyGrid: true,
+    celestialPole: true
+  };
+  const isFull = Boolean(sky.fullSphere);
   const cx = stageRect.x + stageRect.w / 2;
-  const cy = stageRect.y + stageRect.h * 0.56;
-  const domeR = Math.min(stageRect.w * 0.40, stageRect.h * 0.58) * (camera.zoom || 1);
-  const pitchClamped = Math.max(8, Math.min(82, camera.pitchDeg));
+  const cy = stageRect.y + stageRect.h * (isFull ? 0.50 : 0.56);
+  const domeR = (isFull
+    ? Math.min(stageRect.w * 0.36, stageRect.h * 0.41)
+    : Math.min(stageRect.w * 0.40, stageRect.h * 0.58)
+  ) * (camera.zoom || 1);
+  const pitchClamped = Math.max(isFull ? -75 : 8, Math.min(82, camera.pitchDeg));
+  const focal = 1100;
 
   const proj = createProjector({
     yawDeg: camera.yawDeg,
     pitchDeg: pitchClamped,
-    focal: 1100,
+    focal,
     scale: 1,
     cx,
     cy
@@ -2024,82 +2091,180 @@ function renderHorizonDome(ctx, width, height, state, solved, camera, layoutOpts
   const domeRimTop = proj.project(0, domeR * 0.4, 0);
   const skyGrad = ctx.createRadialGradient(domeRimTop.sx, domeRimTop.sy, 10, cx, cy, domeR * 1.15);
   if (dayFactor > 0.5) {
-    skyGrad.addColorStop(0, `rgba(56, 189, 248, ${0.18 + dayFactor * 0.22})`);
+    skyGrad.addColorStop(0, `rgba(56, 189, 248, ${0.16 + dayFactor * 0.20})`);
     skyGrad.addColorStop(1, `rgba(14, 116, 144, ${0.06 + dayFactor * 0.12})`);
   } else if (dayFactor > 0.05) {
-    skyGrad.addColorStop(0, `rgba(251, 146, 60, ${dayFactor * 0.34})`);
-    skyGrad.addColorStop(1, 'rgba(30, 58, 138, 0.18)');
+    skyGrad.addColorStop(0, `rgba(251, 146, 60, ${dayFactor * 0.30})`);
+    skyGrad.addColorStop(1, 'rgba(30, 58, 138, 0.16)');
   } else {
-    skyGrad.addColorStop(0, isDark ? 'rgba(30, 64, 175, 0.20)' : 'rgba(14, 165, 233, 0.12)');
-    skyGrad.addColorStop(1, isDark ? 'rgba(2, 6, 23, 0.12)' : 'rgba(14, 116, 144, 0.08)');
+    skyGrad.addColorStop(0, isDark ? 'rgba(30, 64, 175, 0.18)' : 'rgba(14, 165, 233, 0.12)');
+    skyGrad.addColorStop(1, isDark ? 'rgba(2, 6, 23, 0.10)' : 'rgba(14, 116, 144, 0.08)');
   }
 
-  // A. Exact 3D Hemisphere Limb Silhouette (0.00 px join gap at horizon ends!)
-  const limb = computeHorizonDomeLimb(proj, domeR, camera.yawDeg, pitchClamped, 72);
-  ctx.save();
-  ctx.beginPath();
-  if (limb.hasUpperArch) {
-    limb.upperArchPts.forEach((pt, idx) => {
-      if (idx === 0) ctx.moveTo(pt.screen.sx, pt.screen.sy);
-      else ctx.lineTo(pt.screen.sx, pt.screen.sy);
-    });
-    for (let i = 1; i < limb.frontHorizonPts.length; i += 1) {
-      ctx.lineTo(limb.frontHorizonPts[i].screen.sx, limb.frontHorizonPts[i].screen.sy);
-    }
-    ctx.closePath();
-  } else {
-    limb.frontHorizonPts.forEach((pt, idx) => {
-      if (idx === 0) ctx.moveTo(pt.screen.sx, pt.screen.sy);
-      else ctx.lineTo(pt.screen.sx, pt.screen.sy);
-    });
-    ctx.closePath();
-  }
-  ctx.fillStyle = skyGrad;
-  ctx.fill();
-  ctx.restore();
-
-  // B. Below-Horizon Ghost Moon & diurnal continuation (drawn BEFORE translucent ground disc)
-  const drawSubHorizonArc = (decDeg, color) => {
-    const pts = computeDiurnalArcPoints(solved.latitudeDeg, decDeg, 4);
-    let seg = [];
-    for (const pt of pts) {
-      if (pt.altDeg < 0) seg.push(altAzTo3D(pt.altDeg, pt.azDeg));
-      else if (seg.length >= 2) { drawPolyline3D(ctx, proj, seg, color, 1.1, { dash: [3, 5] }); seg = []; }
-      else seg = [];
-    }
-    if (seg.length >= 2) drawPolyline3D(ctx, proj, seg, color, 1.1, { dash: [3, 5] });
-  };
-  if (!solved.sky.moon.aboveHorizon) {
-    drawSubHorizonArc(solved.eclipse.eclipticLatDeg, isDark ? 'rgba(125, 211, 252, 0.16)' : 'rgba(2, 132, 199, 0.16)');
-    const mPosSub = altAzTo3D(solved.sky.moon.altDeg, solved.sky.moon.azDeg, domeR);
-    const pSub = proj.project(mPosSub.x, mPosSub.y, mPosSub.z);
-    drawLine3D(ctx, proj, mPosSub, { x: mPosSub.x, y: 0, z: mPosSub.z }, isDark ? 'rgba(125, 211, 252, 0.24)' : 'rgba(2, 132, 199, 0.24)', 1.1, [3, 3]);
+  // A. Outer Dome / Full 360° Sphere Silhouette
+  const limb = isFull ? null : computeHorizonDomeLimb(proj, domeR, camera.yawDeg, pitchClamped, 72);
+  if (isFull) {
+    const rSphereScr = domeR / Math.sqrt(Math.max(1e-4, 1 - (domeR * domeR) / (focal * focal)));
     ctx.save();
     ctx.beginPath();
-    ctx.arc(pSub.sx, pSub.sy, 12, 0, Math.PI * 2);
-    ctx.fillStyle = isDark ? 'rgba(125, 211, 252, 0.18)' : 'rgba(2, 132, 199, 0.14)';
+    ctx.arc(cx, cy, rSphereScr, 0, Math.PI * 2);
+    ctx.fillStyle = skyGrad;
     ctx.fill();
-    ctx.setLineDash([3, 3]);
-    ctx.strokeStyle = isDark ? 'rgba(125, 211, 252, 0.56)' : 'rgba(2, 132, 199, 0.52)';
-    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.34)' : 'rgba(51, 65, 85, 0.30)';
+    ctx.lineWidth = 1.25;
     ctx.stroke();
     ctx.restore();
+  } else {
+    ctx.save();
+    ctx.beginPath();
+    if (limb.hasUpperArch) {
+      limb.upperArchPts.forEach((pt, idx) => {
+        if (idx === 0) ctx.moveTo(pt.screen.sx, pt.screen.sy);
+        else ctx.lineTo(pt.screen.sx, pt.screen.sy);
+      });
+      for (let i = 1; i < limb.frontHorizonPts.length; i += 1) {
+        ctx.lineTo(limb.frontHorizonPts[i].screen.sx, limb.frontHorizonPts[i].screen.sy);
+      }
+      ctx.closePath();
+    } else {
+      limb.frontHorizonPts.forEach((pt, idx) => {
+        if (idx === 0) ctx.moveTo(pt.screen.sx, pt.screen.sy);
+        else ctx.lineTo(pt.screen.sx, pt.screen.sy);
+      });
+      ctx.closePath();
+    }
+    ctx.fillStyle = skyGrad;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const drawSunBody = (dimmed = false) => {
+    const sPos = altAzTo3D(solved.sky.sun.altDeg, solved.sky.sun.azDeg);
+    const pS = proj.project(sPos.x, sPos.y, sPos.z);
+    ctx.save();
+    if (dimmed) ctx.globalAlpha = 0.45;
+    const sg = ctx.createRadialGradient(pS.sx, pS.sy, 2, pS.sx, pS.sy, 28);
+    sg.addColorStop(0, '#fef9c3');
+    sg.addColorStop(0.45, 'rgba(251, 191, 36, 0.85)');
+    sg.addColorStop(1, 'rgba(251, 191, 36, 0)');
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.arc(pS.sx, pS.sy, 28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
     labelQueue.push({
-      sx: pSub.sx,
-      sy: pSub.sy + 20,
-      text: `☾ ใต้ขอบฟ้า (Alt ${solved.sky.moon.altDeg.toFixed(0)}°)`,
+      sx: pS.sx,
+      sy: pS.sy - 24,
+      text: `☉ Alt ${solved.sky.sun.altDeg.toFixed(0)}°`,
       opts: {
-        bg: isDark ? 'rgba(15, 23, 42, 0.80)' : 'rgba(241, 245, 249, 0.90)',
-        border: isDark ? 'rgba(125, 211, 252, 0.38)' : 'rgba(2, 132, 199, 0.36)',
-        color: isDark ? '#bae6fd' : '#0369a1',
+        bg: isDark ? 'rgba(120, 53, 15, 0.86)' : 'rgba(254, 243, 199, 0.96)',
+        border: '#f59e0b',
+        color: isDark ? '#fef3c7' : '#78350f',
         fontSize: 9.2
       }
     });
+  };
+
+  const drawMoonBody = (dimmed = false) => {
+    const mPos = altAzTo3D(solved.sky.moon.altDeg, solved.sky.moon.azDeg);
+    const pM = proj.project(mPos.x, mPos.y, mPos.z);
+    if (!dimmed) {
+      drawLine3D(ctx, proj, mPos, { x: mPos.x, y: 0, z: mPos.z }, isDark ? 'rgba(125, 211, 252, 0.34)' : 'rgba(2, 132, 199, 0.32)', 1.2, [3, 3]);
+    }
+    const psi = wrap360(solved.elongationDeg);
+    const skyRotRad = psi > 180 ? solved.sky.brightLimbAngleRad - Math.PI : solved.sky.brightLimbAngleRad;
+    ctx.save();
+    if (dimmed) ctx.globalAlpha = 0.48;
+    drawMoonDiscPhase(ctx, pM.sx, pM.sy, 17, psi, {
+      rotationRad: skyRotRad,
+      eclipse: solved.eclipse,
+      showTexture: true,
+      isDark
+    });
+    ctx.restore();
+    labelQueue.push({
+      sx: pM.sx,
+      sy: pM.sy + (dimmed ? 24 : -28),
+      text: dimmed
+        ? `☾ ใต้ขอบฟ้า (Alt ${solved.sky.moon.altDeg.toFixed(0)}°)`
+        : `☾ ${solved.phase.shortTh} | Alt ${solved.sky.moon.altDeg.toFixed(0)}° Az ${solved.sky.moon.azDeg.toFixed(0)}°`,
+      opts: {
+        bg: isDark ? 'rgba(12, 74, 110, 0.88)' : 'rgba(224, 242, 254, 0.96)',
+        border: '#38bdf8',
+        color: isDark ? '#e0f2fe' : '#0c4a6e',
+        fontSize: dimmed ? 9.0 : 9.8
+      }
+    });
+  };
+
+  const drawDiurnalHalf = (decDeg, wantAbove, frontOpts, backOpts) => {
+    const pts = computeDiurnalArcPoints(solved.latitudeDeg, decDeg, 4);
+    let seg = [];
+    for (const pt of pts) {
+      const ok = wantAbove ? pt.altDeg >= 0 : pt.altDeg <= 0;
+      if (ok) seg.push(altAzTo3D(pt.altDeg, pt.azDeg));
+      else if (seg.length >= 2) { drawDepthCuedCurve3D(ctx, proj, seg, centerDepth, frontOpts, backOpts); seg = []; }
+      else seg = [];
+    }
+    if (seg.length >= 2) drawDepthCuedCurve3D(ctx, proj, seg, centerDepth, frontOpts, backOpts);
+  };
+
+  // Lower hemisphere elements in Full 360° Sphere mode (drawn BEFORE emerald horizon disc!)
+  if (isFull) {
+    if (sky.skyGrid) {
+      for (const altDeg of [-30, -60]) {
+        const ring = [];
+        for (let az = 0; az <= 360; az += 5) ring.push(altAzTo3D(altDeg, az, domeR));
+        drawDepthCuedCurve3D(
+          ctx, proj, ring, centerDepth,
+          { color: isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(51, 65, 85, 0.12)', width: 0.9, dash: [3, 4] },
+          { color: isDark ? 'rgba(148, 163, 184, 0.07)' : 'rgba(51, 65, 85, 0.06)', width: 0.75, dash: [3, 5] }
+        );
+      }
+      const pvLow = [];
+      const merLow = [];
+      for (let i = 0; i <= 48; i += 1) {
+        const t = Math.PI + (i / 48) * Math.PI;
+        pvLow.push({ x: domeR * Math.cos(t), y: domeR * Math.sin(t), z: 0 });
+        merLow.push({ x: 0, y: domeR * Math.sin(t), z: -domeR * Math.cos(t) });
+      }
+      drawDepthCuedCurve3D(
+        ctx, proj, pvLow, centerDepth,
+        { color: isDark ? 'rgba(148, 163, 184, 0.18)' : 'rgba(51, 65, 85, 0.16)', width: 1.0, dash: [3, 4] },
+        { color: isDark ? 'rgba(148, 163, 184, 0.08)' : 'rgba(51, 65, 85, 0.07)', width: 0.8, dash: [3, 5] }
+      );
+      drawDepthCuedCurve3D(
+        ctx, proj, merLow, centerDepth,
+        { color: isDark ? 'rgba(56, 189, 248, 0.34)' : 'rgba(2, 132, 199, 0.30)', width: 1.25, dash: [4, 4] },
+        { color: isDark ? 'rgba(56, 189, 248, 0.16)' : 'rgba(2, 132, 199, 0.14)', width: 1.0, dash: [4, 5] }
+      );
+      drawLine3D(ctx, proj, { x: 0, y: 0, z: 0 }, { x: 0, y: -domeR, z: 0 }, isDark ? 'rgba(148, 163, 184, 0.28)' : 'rgba(51, 65, 85, 0.22)', 1, [3, 4]);
+      queueLabel3D(labelQueue, proj, { x: 0, y: -domeR * 1.09, z: 0 }, 'Na (ใต้เท้า)', {
+        bg: isDark ? 'rgba(15, 23, 42, 0.84)' : 'rgba(255, 255, 255, 0.92)',
+        border: isDark ? 'rgba(148, 163, 184, 0.42)' : 'rgba(71, 85, 105, 0.34)',
+        color: isDark ? '#cbd5e1' : '#334155',
+        fontSize: 9.5
+      });
+    }
+    if (sky.diurnalPaths) {
+      drawDiurnalHalf(
+        0, false,
+        { color: isDark ? 'rgba(251, 191, 36, 0.28)' : 'rgba(217, 119, 6, 0.24)', width: 1.15, dash: [3, 5] },
+        { color: isDark ? 'rgba(251, 191, 36, 0.14)' : 'rgba(217, 119, 6, 0.12)', width: 1.0, dash: [3, 5] }
+      );
+      drawDiurnalHalf(
+        solved.eclipse.eclipticLatDeg, false,
+        { color: isDark ? 'rgba(125, 211, 252, 0.32)' : 'rgba(2, 132, 199, 0.28)', width: 1.25, dash: [3, 5] },
+        { color: isDark ? 'rgba(125, 211, 252, 0.15)' : 'rgba(2, 132, 199, 0.14)', width: 1.0, dash: [3, 5] }
+      );
+    }
+    if (!solved.sky.sun.aboveHorizon) drawSunBody(true);
+    if (!solved.sky.moon.aboveHorizon) drawMoonBody(true);
   }
 
-  // C. Translucent Emerald Horizon Disc + Crosshairs + 30° Azimuth Degree Ticks
+  // B. Translucent Emerald Horizon Disc + Crosshairs + 30° Azimuth Degree Ticks
   const horizRimPts = sampleCircle3D({ x: 0, y: 0, z: 0 }, domeR, { x: 0, y: 1, z: 0 }, 80);
-  if (state.layers.horizonDisc) {
+  if (state.layers.horizonDisc || isFull) {
     const pOriginDisc = proj.project(0, 0, 0);
     const discGrad = ctx.createRadialGradient(pOriginDisc.sx, pOriginDisc.sy, domeR * 0.04, pOriginDisc.sx, pOriginDisc.sy, domeR);
     if (isDark) {
@@ -2116,14 +2281,12 @@ function renderHorizonDome(ctx, width, height, state, solved, camera, layoutOpts
   drawLine3D(ctx, proj, { x: 0, y: 0, z: -domeR }, { x: 0, y: 0, z: domeR }, isDark ? 'rgba(52, 211, 153, 0.42)' : 'rgba(4, 120, 87, 0.42)', 1, [4, 4]);
   drawLine3D(ctx, proj, { x: -domeR, y: 0, z: 0 }, { x: domeR, y: 0, z: 0 }, isDark ? 'rgba(52, 211, 153, 0.42)' : 'rgba(4, 120, 87, 0.42)', 1, [4, 4]);
 
-  // Depth-cued emerald horizon rim
   drawDepthCuedCurve3D(
     ctx, proj, horizRimPts, centerDepth,
     { color: isDark ? '#10b981' : '#059669', width: 2.2 },
     { color: isDark ? 'rgba(16, 185, 129, 0.42)' : 'rgba(4, 120, 87, 0.42)', width: 1.6, dash: [5, 4] }
   );
 
-  // Azimuth degree ticks every 30° around horizon
   for (let az = 0; az < 360; az += 30) {
     const isCardinal = az % 90 === 0;
     const innerR = domeR * (isCardinal ? 0.935 : 0.955);
@@ -2136,45 +2299,46 @@ function renderHorizonDome(ctx, width, height, state, solved, camera, layoutOpts
     );
   }
 
-  // D. Depth-Cued Dome Structural Grid (Almucantars Alt 30°/60°, Prime Vertical E-Z-W, Primary Meridian N-Z-S)
-  for (const altDeg of [30, 60]) {
-    const ring = [];
-    for (let az = 0; az <= 360; az += 5) {
-      ring.push(altAzTo3D(altDeg, az, domeR));
+  // C. Upper Sky Grid (sky.skyGrid)
+  if (sky.skyGrid) {
+    for (const altDeg of [30, 60]) {
+      const ring = [];
+      for (let az = 0; az <= 360; az += 5) ring.push(altAzTo3D(altDeg, az, domeR));
+      drawDepthCuedCurve3D(
+        ctx, proj, ring, centerDepth,
+        { color: isDark ? 'rgba(148, 163, 184, 0.26)' : 'rgba(51, 65, 85, 0.22)', width: 1.05 },
+        { color: isDark ? 'rgba(148, 163, 184, 0.10)' : 'rgba(51, 65, 85, 0.09)', width: 0.85, dash: [3, 4] }
+      );
+    }
+
+    const primeVertPts = [];
+    const merPts = [];
+    for (let i = 0; i <= 48; i += 1) {
+      const t = (i / 48) * Math.PI;
+      primeVertPts.push({ x: domeR * Math.cos(t), y: domeR * Math.sin(t), z: 0 });
+      merPts.push({ x: 0, y: domeR * Math.sin(t), z: -domeR * Math.cos(t) });
     }
     drawDepthCuedCurve3D(
-      ctx, proj, ring, centerDepth,
-      { color: isDark ? 'rgba(148, 163, 184, 0.26)' : 'rgba(51, 65, 85, 0.22)', width: 1.05 },
-      { color: isDark ? 'rgba(148, 163, 184, 0.10)' : 'rgba(51, 65, 85, 0.09)', width: 0.85, dash: [3, 4] }
+      ctx, proj, primeVertPts, centerDepth,
+      { color: isDark ? 'rgba(148, 163, 184, 0.34)' : 'rgba(51, 65, 85, 0.28)', width: 1.15 },
+      { color: isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(51, 65, 85, 0.12)', width: 0.9, dash: [3, 4] }
     );
+    drawDepthCuedCurve3D(
+      ctx, proj, merPts, centerDepth,
+      { color: isDark ? '#38bdf8' : '#0284c7', width: 1.85 },
+      { color: isDark ? 'rgba(56, 189, 248, 0.34)' : 'rgba(2, 132, 199, 0.32)', width: 1.2, dash: [4, 4] }
+    );
+    drawLine3D(ctx, proj, { x: 0, y: 0, z: 0 }, { x: 0, y: domeR, z: 0 }, isDark ? 'rgba(148, 163, 184, 0.34)' : 'rgba(51, 65, 85, 0.28)', 1, [3, 4]);
+    queueLabel3D(labelQueue, proj, { x: 0, y: domeR * 1.07, z: 0 }, 'Z (เหนือศีรษะ)', {
+      bg: isDark ? 'rgba(15, 23, 42, 0.86)' : 'rgba(255, 255, 255, 0.94)',
+      border: isDark ? 'rgba(125, 211, 252, 0.4)' : 'rgba(2, 132, 199, 0.32)',
+      color: isDark ? '#bae6fd' : '#0369a1',
+      fontSize: 10
+    });
   }
 
-  // Prime Vertical (E–Z–W)
-  const primeVertPts = [];
-  for (let i = 0; i <= 48; i += 1) {
-    const t = (i / 48) * Math.PI;
-    primeVertPts.push({ x: domeR * Math.cos(t), y: domeR * Math.sin(t), z: 0 });
-  }
-  drawDepthCuedCurve3D(
-    ctx, proj, primeVertPts, centerDepth,
-    { color: isDark ? 'rgba(148, 163, 184, 0.34)' : 'rgba(51, 65, 85, 0.28)', width: 1.15 },
-    { color: isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(51, 65, 85, 0.12)', width: 0.9, dash: [3, 4] }
-  );
-
-  // Primary Meridian (N–Z–S) highlighted vibrant sky-blue
-  const merPts = [];
-  for (let i = 0; i <= 48; i += 1) {
-    const t = (i / 48) * Math.PI;
-    merPts.push({ x: 0, y: domeR * Math.sin(t), z: -domeR * Math.cos(t) });
-  }
-  drawDepthCuedCurve3D(
-    ctx, proj, merPts, centerDepth,
-    { color: isDark ? '#38bdf8' : '#0284c7', width: 1.85 },
-    { color: isDark ? 'rgba(56, 189, 248, 0.34)' : 'rgba(2, 132, 199, 0.32)', width: 1.2, dash: [4, 4] }
-  );
-
-  // Stroke exact upper hemisphere silhouette rim (0.00 px gap with horizon!)
-  if (limb.hasUpperArch) {
+  // Half-dome exact upper hemisphere silhouette rim
+  if (!isFull && limb && limb.hasUpperArch) {
     ctx.save();
     ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.34)' : 'rgba(51, 65, 85, 0.32)';
     ctx.lineWidth = 1.25;
@@ -2188,35 +2352,38 @@ function renderHorizonDome(ctx, width, height, state, solved, camera, layoutOpts
     ctx.restore();
   }
 
-  // E. Celestial Pole Axis (NCP / SCP at true observer latitude phi)
-  const isNorthLat = solved.latitudeDeg >= 0;
-  const poleAlt = isNorthLat ? solved.latitudeDeg : -solved.latitudeDeg;
-  const poleAz = isNorthLat ? 0 : 180;
-  const polePos = altAzTo3D(poleAlt, poleAz, domeR);
-  drawLine3D(ctx, proj, { x: 0, y: 0, z: 0 }, polePos, isDark ? 'rgba(56, 189, 248, 0.72)' : 'rgba(2, 132, 199, 0.72)', 1.4, [4, 3]);
-  const pPole = proj.project(polePos.x, polePos.y, polePos.z);
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(pPole.sx, pPole.sy, 4, 0, Math.PI * 2);
-  ctx.fillStyle = isDark ? '#38bdf8' : '#0284c7';
-  ctx.fill();
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 1.1;
-  ctx.stroke();
-  ctx.restore();
-  labelQueue.push({
-    sx: pPole.sx,
-    sy: pPole.sy - 14,
-    text: `${isNorthLat ? 'NCP' : 'SCP'} (${Math.abs(solved.latitudeDeg).toFixed(0)}°)`,
-    opts: {
-      bg: isDark ? 'rgba(12, 74, 110, 0.88)' : 'rgba(224, 242, 254, 0.96)',
-      border: isDark ? 'rgba(56, 189, 248, 0.65)' : 'rgba(2, 132, 199, 0.52)',
-      color: isDark ? '#e0f2fe' : '#0369a1',
-      fontSize: 9.2
-    }
-  });
+  // D. Celestial Pole Axis (sky.celestialPole)
+  if (sky.celestialPole) {
+    const isNorthLat = solved.latitudeDeg >= 0;
+    const poleAlt = isNorthLat ? solved.latitudeDeg : -solved.latitudeDeg;
+    const poleAz = isNorthLat ? 0 : 180;
+    const polePos = altAzTo3D(poleAlt, poleAz, domeR);
+    const poleStart = isFull ? { x: -polePos.x, y: -polePos.y, z: -polePos.z } : { x: 0, y: 0, z: 0 };
+    drawLine3D(ctx, proj, poleStart, polePos, isDark ? 'rgba(56, 189, 248, 0.72)' : 'rgba(2, 132, 199, 0.72)', 1.4, [4, 3]);
+    const pPole = proj.project(polePos.x, polePos.y, polePos.z);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(pPole.sx, pPole.sy, 4, 0, Math.PI * 2);
+    ctx.fillStyle = isDark ? '#38bdf8' : '#0284c7';
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+    ctx.restore();
+    labelQueue.push({
+      sx: pPole.sx,
+      sy: pPole.sy - 14,
+      text: `${isNorthLat ? 'NCP' : 'SCP'} (${Math.abs(solved.latitudeDeg).toFixed(0)}°)`,
+      opts: {
+        bg: isDark ? 'rgba(12, 74, 110, 0.88)' : 'rgba(224, 242, 254, 0.96)',
+        border: isDark ? 'rgba(56, 189, 248, 0.65)' : 'rgba(2, 132, 199, 0.52)',
+        color: isDark ? '#e0f2fe' : '#0369a1',
+        fontSize: 9.2
+      }
+    });
+  }
 
-  // Cardinal Direction Labels + Zenith
+  // Cardinal Direction Labels
   for (const d of [
     { label: 'N', pos: { x: 0, y: 0, z: -domeR * 1.10 } },
     { label: 'E', pos: { x: domeR * 1.10, y: 0, z: 0 } },
@@ -2233,75 +2400,148 @@ function renderHorizonDome(ctx, width, height, state, solved, camera, layoutOpts
     });
   }
 
-  drawLine3D(ctx, proj, { x: 0, y: 0, z: 0 }, { x: 0, y: domeR, z: 0 }, isDark ? 'rgba(148, 163, 184, 0.34)' : 'rgba(51, 65, 85, 0.28)', 1, [3, 4]);
-  queueLabel3D(labelQueue, proj, { x: 0, y: domeR * 1.07, z: 0 }, 'Z (เหนือศีรษะ)', {
-    bg: isDark ? 'rgba(15, 23, 42, 0.86)' : 'rgba(255, 255, 255, 0.94)',
-    border: isDark ? 'rgba(125, 211, 252, 0.4)' : 'rgba(2, 132, 199, 0.32)',
-    color: isDark ? '#bae6fd' : '#0369a1',
-    fontSize: 10
-  });
+  // E. Above-Horizon Diurnal Paths & Rise/Set Horizon Pins (sky.diurnalPaths)
+  if (sky.diurnalPaths) {
+    drawDiurnalHalf(
+      0, true,
+      { color: isDark ? 'rgba(251, 191, 36, 0.62)' : 'rgba(217, 119, 6, 0.58)', width: 1.6, dash: [4, 4] },
+      { color: isDark ? 'rgba(251, 191, 36, 0.28)' : 'rgba(217, 119, 6, 0.25)', width: 1.2, dash: [4, 4] }
+    );
+    drawDiurnalHalf(
+      solved.eclipse.eclipticLatDeg, true,
+      { color: isDark ? '#7dd3fc' : '#0284c7', width: 2.1 },
+      { color: isDark ? 'rgba(125, 211, 252, 0.36)' : 'rgba(2, 132, 199, 0.34)', width: 1.4, dash: [4, 3] }
+    );
 
-  // F. Strictly above-horizon Diurnal Arcs (depth-cued!) + Rise/Set Pins
-  const drawAboveArc = (decDeg, frontOpts, backOpts) => {
-    const pts = computeDiurnalArcPoints(solved.latitudeDeg, decDeg, 4);
-    let seg = [];
-    for (const pt of pts) {
-      if (pt.altDeg >= 0) seg.push(altAzTo3D(pt.altDeg, pt.azDeg));
-      else if (seg.length >= 2) { drawDepthCuedCurve3D(ctx, proj, seg, centerDepth, frontOpts, backOpts); seg = []; }
-      else seg = [];
+    const moonDec = clamp(solved.eclipse.eclipticLatDeg, -10, 10);
+    const cosAzRise = clamp(Math.sin(d2r(moonDec)) / Math.max(0.05, Math.cos(d2r(solved.latitudeDeg))), -1, 1);
+    const azRise = (Math.acos(cosAzRise) * 180) / Math.PI;
+    const azSet = 360 - azRise;
+    for (const pin of [
+      { pos: altAzTo3D(0, azRise, domeR), text: `จุดขึ้น ${solved.sky.riseText}` },
+      { pos: altAzTo3D(0, azSet, domeR), text: `จุดตก ${solved.sky.setText}` }
+    ]) {
+      const pp = proj.project(pin.pos.x, pin.pos.y, pin.pos.z);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(pp.sx, pp.sy, 4.2, 0, Math.PI * 2);
+      ctx.fillStyle = isDark ? '#38bdf8' : '#0284c7';
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+      ctx.restore();
+      labelQueue.push({
+        sx: pp.sx,
+        sy: pp.sy + 14,
+        text: pin.text,
+        opts: {
+          bg: isDark ? 'rgba(12, 74, 110, 0.84)' : 'rgba(224, 242, 254, 0.94)',
+          border: isDark ? 'rgba(125, 211, 252, 0.45)' : 'rgba(2, 132, 199, 0.4)',
+          color: isDark ? '#bae6fd' : '#0c4a6e',
+          fontSize: 8.8
+        }
+      });
     }
-    if (seg.length >= 2) drawDepthCuedCurve3D(ctx, proj, seg, centerDepth, frontOpts, backOpts);
-  };
-  drawAboveArc(
-    0,
-    { color: isDark ? 'rgba(251, 191, 36, 0.62)' : 'rgba(217, 119, 6, 0.58)', width: 1.6, dash: [4, 4] },
-    { color: isDark ? 'rgba(251, 191, 36, 0.28)' : 'rgba(217, 119, 6, 0.25)', width: 1.2, dash: [4, 4] }
-  );
-  drawAboveArc(
-    solved.eclipse.eclipticLatDeg,
-    { color: isDark ? '#7dd3fc' : '#0284c7', width: 2.1 },
-    { color: isDark ? 'rgba(125, 211, 252, 0.36)' : 'rgba(2, 132, 199, 0.34)', width: 1.4, dash: [4, 3] }
-  );
-
-  // Moon Rise / Set Horizon Pins
-  const moonDec = clamp(solved.eclipse.eclipticLatDeg, -10, 10);
-  const cosAzRise = clamp(Math.sin(d2r(moonDec)) / Math.max(0.05, Math.cos(d2r(solved.latitudeDeg))), -1, 1);
-  const azRise = (Math.acos(cosAzRise) * 180) / Math.PI;
-  const azSet = 360 - azRise;
-  const risePos = altAzTo3D(0, azRise, domeR);
-  const setPos = altAzTo3D(0, azSet, domeR);
-  for (const pin of [
-    { pos: risePos, text: `จุดขึ้น ${solved.sky.riseText}` },
-    { pos: setPos, text: `จุดตก ${solved.sky.setText}` }
-  ]) {
-    const pp = proj.project(pin.pos.x, pin.pos.y, pin.pos.z);
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(pp.sx, pp.sy, 4.2, 0, Math.PI * 2);
-    ctx.fillStyle = isDark ? '#38bdf8' : '#0284c7';
-    ctx.fill();
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 1.1;
-    ctx.stroke();
-    ctx.restore();
-    labelQueue.push({
-      sx: pp.sx,
-      sy: pp.sy + 14,
-      text: pin.text,
-      opts: {
-        bg: isDark ? 'rgba(12, 74, 110, 0.84)' : 'rgba(224, 242, 254, 0.94)',
-        border: isDark ? 'rgba(125, 211, 252, 0.45)' : 'rgba(2, 132, 199, 0.4)',
-        color: isDark ? '#bae6fd' : '#0c4a6e',
-        fontSize: 8.8
-      }
-    });
   }
 
-  // Observer dot at center
+  // F. True 3D Observer Elongation Angle ψ (∠Sun–O–Moon) via SLERP Protractor Fan (NO chord!)
+  if (sky.elongationArc) {
+    const uSun = altAzTo3D(solved.sky.sun.altDeg, solved.sky.sun.azDeg, 1);
+    const uMoon = altAzTo3D(solved.sky.moon.altDeg, solved.sky.moon.azDeg, 1);
+    const elong = computeObserverElongationArc3D(uSun, uMoon, domeR, { sectorScale: 0.36, steps: 36 });
+    const bothAbove = solved.sky.sun.aboveHorizon && solved.sky.moon.aboveHorizon;
+
+    if (isFull || bothAbove) {
+      drawLine3D(ctx, proj, { x: 0, y: 0, z: 0 }, elong.sunEnd, isDark ? '#fbbf24' : '#d97706', 1.85);
+      drawLine3D(ctx, proj, { x: 0, y: 0, z: 0 }, elong.moonEnd, isDark ? '#38bdf8' : '#0284c7', 1.85);
+
+      const pO = proj.project(0, 0, 0);
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(pO.sx, pO.sy);
+      elong.sectorArcPts.forEach((pt) => {
+        const p = proj.project(pt.x, pt.y, pt.z);
+        ctx.lineTo(p.sx, p.sy);
+      });
+      ctx.closePath();
+      ctx.fillStyle = isDark ? 'rgba(251, 191, 36, 0.14)' : 'rgba(217, 119, 6, 0.12)';
+      ctx.fill();
+      ctx.restore();
+
+      drawPolyline3D(ctx, proj, elong.sectorArcPts, isDark ? '#fbbf24' : '#d97706', 2.2);
+      if (elong.isRightAngle && elong.rightAngleCornerPts.length === 3) {
+        drawPolyline3D(ctx, proj, elong.rightAngleCornerPts, isDark ? '#fde047' : '#b45309', 1.8);
+      }
+      drawPolyline3D(ctx, proj, elong.greatCirclePts, isDark ? 'rgba(251, 191, 36, 0.52)' : 'rgba(217, 119, 6, 0.48)', 1.35, { dash: [4, 4] });
+
+      queueLabel3D(
+        labelQueue,
+        proj,
+        elong.midSectorPt,
+        `ψ = ${solved.elongationDeg.toFixed(0)}° (สว่าง ${(solved.phase.illumination * 100).toFixed(0)}%)`,
+        {
+          bg: isDark ? 'rgba(120, 53, 15, 0.90)' : 'rgba(254, 243, 199, 0.96)',
+          border: '#f59e0b',
+          color: isDark ? '#fef3c7' : '#78350f',
+          fontSize: 9.2
+        }
+      );
+    } else {
+      if (solved.sky.sun.aboveHorizon) {
+        drawLine3D(ctx, proj, { x: 0, y: 0, z: 0 }, elong.sunEnd, isDark ? '#fbbf24' : '#d97706', 1.85);
+      }
+      if (solved.sky.moon.aboveHorizon) {
+        drawLine3D(ctx, proj, { x: 0, y: 0, z: 0 }, elong.moonEnd, isDark ? '#38bdf8' : '#0284c7', 1.85);
+      }
+      const visArc = elong.sectorArcPts.filter((pt) => pt.y >= 0);
+      const visGreat = elong.greatCirclePts.filter((pt) => pt.y >= 0);
+      if (visArc.length >= 2) drawPolyline3D(ctx, proj, visArc, isDark ? 'rgba(251, 191, 36, 0.65)' : 'rgba(217, 119, 6, 0.60)', 1.7, { dash: [3, 3] });
+      if (visGreat.length >= 2) drawPolyline3D(ctx, proj, visGreat, isDark ? 'rgba(251, 191, 36, 0.34)' : 'rgba(217, 119, 6, 0.32)', 1.2, { dash: [4, 4] });
+    }
+  }
+
+  // G. Optional Alt/Az Measurement Arcs (sky.altAzArcs — default OFF!)
+  if (sky.altAzArcs && (solved.sky.moon.aboveHorizon || isFull)) {
+    const mAz = wrap360(solved.sky.moon.azDeg);
+    const mAlt = solved.sky.moon.altDeg;
+
+    const azPts = [];
+    const azSteps = Math.max(10, Math.ceil(mAz / 6));
+    for (let i = 0; i <= azSteps; i += 1) {
+      azPts.push(altAzTo3D(0, (i / azSteps) * mAz, domeR));
+    }
+    if (azPts.length >= 2) {
+      drawPolyline3D(ctx, proj, azPts, isDark ? '#fbbf24' : '#d97706', 2.2);
+      queueLabel3D(labelQueue, proj, altAzTo3D(0, mAz / 2, domeR * 1.02), `Az ${mAz.toFixed(0)}°`, {
+        bg: isDark ? 'rgba(120, 53, 15, 0.88)' : 'rgba(254, 243, 199, 0.96)',
+        border: '#f59e0b',
+        color: isDark ? '#fef3c7' : '#78350f',
+        fontSize: 9.0
+      });
+    }
+
+    const altPts = [];
+    const altSteps = Math.max(8, Math.ceil(Math.abs(mAlt) / 4));
+    for (let i = 0; i <= altSteps; i += 1) {
+      altPts.push(altAzTo3D((i / altSteps) * mAlt, mAz, domeR));
+    }
+    if (altPts.length >= 2) {
+      drawPolyline3D(ctx, proj, altPts, isDark ? '#38bdf8' : '#0284c7', 2.2);
+      queueLabel3D(labelQueue, proj, altAzTo3D(mAlt / 2, mAz, domeR * 1.02), `Alt ${mAlt.toFixed(0)}°`, {
+        bg: isDark ? 'rgba(12, 74, 110, 0.90)' : 'rgba(224, 242, 254, 0.96)',
+        border: '#38bdf8',
+        color: isDark ? '#e0f2fe' : '#0c4a6e',
+        fontSize: 9.0
+      });
+    }
+  }
+
+  // Observer dot O(0,0,0)
   const pCenter = proj.project(0, 0, 0);
   ctx.save();
   ctx.beginPath();
-  ctx.arc(pCenter.sx, pCenter.sy, 4.5, 0, Math.PI * 2);
+  ctx.arc(pCenter.sx, pCenter.sy, 4.6, 0, Math.PI * 2);
   ctx.fillStyle = '#38bdf8';
   ctx.fill();
   ctx.strokeStyle = '#ffffff';
@@ -2309,111 +2549,9 @@ function renderHorizonDome(ctx, width, height, state, solved, camera, layoutOpts
   ctx.stroke();
   ctx.restore();
 
-  let pSunScreen = null;
-  if (solved.sky.sun.aboveHorizon) {
-    const sPos = altAzTo3D(solved.sky.sun.altDeg, solved.sky.sun.azDeg);
-    pSunScreen = proj.project(sPos.x, sPos.y, sPos.z);
-    const sg = ctx.createRadialGradient(pSunScreen.sx, pSunScreen.sy, 2, pSunScreen.sx, pSunScreen.sy, 30);
-    sg.addColorStop(0, '#fef9c3');
-    sg.addColorStop(0.45, 'rgba(251, 191, 36, 0.85)');
-    sg.addColorStop(1, 'rgba(251, 191, 36, 0)');
-    ctx.save();
-    ctx.fillStyle = sg;
-    ctx.beginPath();
-    ctx.arc(pSunScreen.sx, pSunScreen.sy, 30, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-    labelQueue.push({
-      sx: pSunScreen.sx,
-      sy: pSunScreen.sy - 26,
-      text: `☉ Alt ${solved.sky.sun.altDeg.toFixed(0)}°`,
-      opts: {
-        bg: isDark ? 'rgba(120, 53, 15, 0.88)' : 'rgba(254, 243, 199, 0.96)',
-        border: '#f59e0b',
-        color: isDark ? '#fef3c7' : '#78350f',
-        fontSize: 9.5
-      }
-    });
-  }
-
-  if (solved.sky.moon.aboveHorizon) {
-    const mPos = altAzTo3D(solved.sky.moon.altDeg, solved.sky.moon.azDeg);
-    const pMoonScreen = proj.project(mPos.x, mPos.y, mPos.z);
-    drawLine3D(ctx, proj, mPos, { x: mPos.x, y: 0, z: mPos.z }, isDark ? 'rgba(125, 211, 252, 0.36)' : 'rgba(2, 132, 199, 0.34)', 1.2, [3, 3]);
-
-    // G. Azimuth (Az) & Altitude (Alt) Measurement Arcs when elongation chip is ON
-    if (state.layers.elongation) {
-      const mAz = wrap360(solved.sky.moon.azDeg);
-      const mAlt = solved.sky.moon.altDeg;
-
-      // Azimuth arc along horizon from N (0°) clockwise to Moon's Az
-      const azPts = [];
-      const azSteps = Math.max(10, Math.ceil(mAz / 6));
-      for (let i = 0; i <= azSteps; i += 1) {
-        azPts.push(altAzTo3D(0, (i / azSteps) * mAz, domeR));
-      }
-      if (azPts.length >= 2) {
-        drawPolyline3D(ctx, proj, azPts, isDark ? '#fbbf24' : '#d97706', 2.2);
-        const azMid = altAzTo3D(0, mAz / 2, domeR * 1.02);
-        queueLabel3D(labelQueue, proj, azMid, `Az ${mAz.toFixed(0)}°`, {
-          bg: isDark ? 'rgba(120, 53, 15, 0.88)' : 'rgba(254, 243, 199, 0.96)',
-          border: '#f59e0b',
-          color: isDark ? '#fef3c7' : '#78350f',
-          fontSize: 9.0
-        });
-      }
-
-      // Altitude arc along Moon's vertical circle from Alt 0° up to Moon's Alt
-      const altPts = [];
-      const altSteps = Math.max(8, Math.ceil(mAlt / 4));
-      for (let i = 0; i <= altSteps; i += 1) {
-        altPts.push(altAzTo3D((i / altSteps) * mAlt, mAz, domeR));
-      }
-      if (altPts.length >= 2) {
-        drawPolyline3D(ctx, proj, altPts, isDark ? '#38bdf8' : '#0284c7', 2.2);
-        const altMid = altAzTo3D(mAlt / 2, mAz, domeR * 1.02);
-        queueLabel3D(labelQueue, proj, altMid, `Alt ${mAlt.toFixed(0)}°`, {
-          bg: isDark ? 'rgba(12, 74, 110, 0.90)' : 'rgba(224, 242, 254, 0.96)',
-          border: '#38bdf8',
-          color: isDark ? '#e0f2fe' : '#0c4a6e',
-          fontSize: 9.0
-        });
-      }
-
-      if (pSunScreen) {
-        ctx.save();
-        ctx.setLineDash([4, 4]);
-        ctx.strokeStyle = isDark ? 'rgba(251, 191, 36, 0.38)' : 'rgba(217, 119, 6, 0.38)';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(pMoonScreen.sx, pMoonScreen.sy);
-        ctx.lineTo(pSunScreen.sx, pSunScreen.sy);
-        ctx.stroke();
-        ctx.restore();
-      }
-    }
-
-    const psi = wrap360(solved.elongationDeg);
-    const skyRotRad = psi > 180 ? solved.sky.brightLimbAngleRad - Math.PI : solved.sky.brightLimbAngleRad;
-    drawMoonDiscPhase(ctx, pMoonScreen.sx, pMoonScreen.sy, 18, psi, {
-      rotationRad: skyRotRad,
-      eclipse: solved.eclipse,
-      showTexture: true,
-      isDark
-    });
-
-    labelQueue.push({
-      sx: pMoonScreen.sx,
-      sy: pMoonScreen.sy - 30,
-      text: `☾ ${solved.phase.shortTh} | Alt ${solved.sky.moon.altDeg.toFixed(0)}° Az ${solved.sky.moon.azDeg.toFixed(0)}°`,
-      opts: {
-        bg: isDark ? 'rgba(12, 74, 110, 0.90)' : 'rgba(224, 242, 254, 0.96)',
-        border: '#38bdf8',
-        color: isDark ? '#e0f2fe' : '#0c4a6e',
-        fontSize: 10
-      }
-    });
-  }
+  // H. Above-Horizon Sun & Moon Bodies
+  if (solved.sky.sun.aboveHorizon) drawSunBody(false);
+  if (solved.sky.moon.aboveHorizon) drawMoonBody(false);
 
   // Dedicated clamped & collision-avoided label pass
   const measuredDomeLabels = labelQueue.map((lbl) => ({
@@ -2425,7 +2563,7 @@ function renderHorizonDome(ctx, width, height, state, solved, camera, layoutOpts
     drawClampedMathPill(ctx, lbl.text, lbl.sx, lbl.sy, labelBounds, lbl.opts);
   }
 
-  // H. Bottom-left compact status card strictly clamped inside stageRect
+  // Bottom-left compact status card strictly clamped inside stageRect
   const cardX = stageRect.x + 14;
   const cardW = Math.min(stageRect.w - 24, stageRect.w < 460 ? 200 : 236);
   const cardY = Math.max(stageRect.y + 6, stageRect.y + stageRect.h - 90);
@@ -2449,7 +2587,7 @@ function renderHorizonDome(ctx, width, height, state, solved, camera, layoutOpts
 
   ctx.fillStyle = solved.sky.moon.aboveHorizon ? (isDark ? '#34d399' : '#059669') : (isDark ? '#fb7185' : '#e11d48');
   ctx.fillText(
-    solved.sky.moon.aboveHorizon ? 'ดวงจันทร์อยู่เหนือขอบฟ้า' : 'ดวงจันทร์อยู่ใต้ขอบฟ้า',
+    solved.sky.moon.aboveHorizon ? 'ดวงจันทร์อยู่เหนือขอบฟ้า' : 'ดวงจันทร์ลับขอบฟ้า',
     cardX + 12,
     cardY + 63
   );

@@ -205,6 +205,90 @@ export function computeHorizonDomeLimb(proj, domeR, yawDeg, pitchDeg, segs = 72)
   };
 }
 
+/**
+ * Computes exact 3D SLERP elongation angle geometry centered at observer O(0,0,0).
+ * Builds rays O->Sun and O->Moon, a protractor sector arc at `sectorScale * domeR`,
+ * a great-circle surface arc at `1.0 * domeR`, and a 3D right-angle glyph near 90°/270°.
+ */
+export function computeObserverElongationArc3D(sunVec, moonVec, domeR, { sectorScale = 0.36, steps = 36 } = {}) {
+  const norm = (v) => {
+    const l = Math.hypot(v.x, v.y, v.z) || 1;
+    return { x: v.x / l, y: v.y / l, z: v.z / l };
+  };
+  const uS = norm(sunVec);
+  const uM = norm(moonVec);
+
+  const dot = Math.max(-1, Math.min(1, uS.x * uM.x + uS.y * uM.y + uS.z * uM.z));
+  const angleRad = Math.acos(dot);
+  const angleDeg = (angleRad * 180) / Math.PI;
+  const sinA = Math.sin(angleRad);
+  const rArc = domeR * sectorScale;
+  const n = Math.max(12, Math.floor(steps));
+
+  // Orthogonal fallback for antipodal vectors (angle ≈ 180°)
+  let uPerp = { x: 0, y: 1, z: 0 };
+  if (Math.abs(uS.y) > 0.9) uPerp = { x: 1, y: 0, z: 0 };
+  const cx = uS.y * uPerp.z - uS.z * uPerp.y;
+  const cy = uS.z * uPerp.x - uS.x * uPerp.z;
+  const cz = uS.x * uPerp.y - uS.y * uPerp.x;
+  const pFallback = norm({ x: cx, y: cy, z: cz });
+
+  const sectorArcPts = [];
+  const greatCirclePts = [];
+
+  for (let i = 0; i <= n; i += 1) {
+    const t = i / n;
+    let u;
+    if (sinA > 1e-4) {
+      const w0 = Math.sin((1 - t) * angleRad) / sinA;
+      const w1 = Math.sin(t * angleRad) / sinA;
+      u = norm({
+        x: w0 * uS.x + w1 * uM.x,
+        y: w0 * uS.y + w1 * uM.y,
+        z: w0 * uS.z + w1 * uM.z
+      });
+    } else if (dot < 0) {
+      const ang = t * Math.PI;
+      u = norm({
+        x: Math.cos(ang) * uS.x + Math.sin(ang) * pFallback.x,
+        y: Math.cos(ang) * uS.y + Math.sin(ang) * pFallback.y,
+        z: Math.cos(ang) * uS.z + Math.sin(ang) * pFallback.z
+      });
+    } else {
+      u = norm({
+        x: (1 - t) * uS.x + t * uM.x,
+        y: (1 - t) * uS.y + t * uM.y,
+        z: (1 - t) * uS.z + t * uM.z
+      });
+    }
+    sectorArcPts.push({ x: u.x * rArc, y: u.y * rArc, z: u.z * rArc });
+    greatCirclePts.push({ x: u.x * domeR, y: u.y * domeR, z: u.z * domeR });
+  }
+
+  const isRightAngle = Math.abs(angleDeg - 90) < 3;
+  const sq = domeR * 0.11;
+  const rightAngleCornerPts = isRightAngle
+    ? [
+        { x: uS.x * sq, y: uS.y * sq, z: uS.z * sq },
+        { x: (uS.x + uM.x) * sq, y: (uS.y + uM.y) * sq, z: (uS.z + uM.z) * sq },
+        { x: uM.x * sq, y: uM.y * sq, z: uM.z * sq }
+      ]
+    : [];
+
+  return {
+    angleRad,
+    angleDeg,
+    rArc,
+    sunEnd: { x: uS.x * domeR, y: uS.y * domeR, z: uS.z * domeR },
+    moonEnd: { x: uM.x * domeR, y: uM.y * domeR, z: uM.z * domeR },
+    sectorArcPts,
+    greatCirclePts,
+    midSectorPt: sectorArcPts[Math.floor(n / 2)],
+    isRightAngle,
+    rightAngleCornerPts
+  };
+}
+
 export function drawPolygon3D(ctx, proj, pts, fill, stroke = null, width = 1.2) {
   if (!pts || pts.length < 3) return;
   ctx.save();

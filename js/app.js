@@ -48,6 +48,15 @@ const LAYER_META = [
   { key: 'tidalBulge', checkboxId: 'chkLayerTidalBulge' }
 ];
 
+const SKY_LAYER_META = [
+  { key: 'fullSphere', checkboxId: 'chkSkyFullSphere' },
+  { key: 'elongationArc', checkboxId: 'chkSkyElongationArc' },
+  { key: 'diurnalPaths', checkboxId: 'chkSkyDiurnalPaths' },
+  { key: 'altAzArcs', checkboxId: 'chkSkyAltAzArcs' },
+  { key: 'skyGrid', checkboxId: 'chkSkyGrid' },
+  { key: 'celestialPole', checkboxId: 'chkSkyCelestialPole' }
+];
+
 const DEFAULT_STATE = {
   activeTab: 'stage',
   elongationDeg: 45,
@@ -74,6 +83,14 @@ const DEFAULT_STATE = {
     nodePlane: true,
     tidalFlag: true,
     tidalBulge: false
+  },
+  skyLayers: {
+    fullSphere: false,
+    elongationArc: true,
+    diurnalPaths: true,
+    altAzArcs: false,
+    skyGrid: true,
+    celestialPole: true
   }
 };
 
@@ -229,42 +246,9 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     });
   });
 
-  // Bidirectional sync for quick-layer chips & popover switches
+  // Bidirectional sync for quick-layer chips & popover switches (clean, zero duplicates!)
   function syncLayerUI() {
-    const getMaxZoom = () => (state.trueScale ? 6.0 : 2.1);
-
-  function syncTrueScaleUI() {
-    const active = Boolean(state.trueScale);
-    const chip = document.getElementById('lpTrueScaleChip');
-    if (chip) {
-      chip.classList.toggle('is-active', active);
-      chip.setAttribute('aria-pressed', String(active));
-    }
-    const chk = document.getElementById('chkLayerTrueScale');
-    if (chk) chk.checked = active;
-  }
-
-  function setTrueScale(next) {
-    state.trueScale = Boolean(next);
-    if (!state.trueScale && camera.zoom > 2.1) {
-      camera.zoom = 2.1;
-    }
-    syncTrueScaleUI();
-    invalidateLayoutCache();
-    drawCurrent();
-    showToast(state.trueScale ? 'เปิดสเกลจริง 1:1 (ระยะห่าง ≈ 30.2 เท่าของโลก)' : 'กลับสู่สเกลการเรียนรู้');
-  }
-
-  document.getElementById('lpTrueScaleChip')?.addEventListener('click', () => setTrueScale(!state.trueScale));
-  document.getElementById('chkLayerTrueScale')?.addEventListener('change', (e) => setTrueScale(e.target.checked));
-
-  function setInsetExpanded(next) {
-    state.insetExpanded = Boolean(next);
-    invalidateLayoutCache();
-    drawCurrent();
-  }
-
-  for (const meta of LAYER_META) {
+    for (const meta of LAYER_META) {
       const active = Boolean(state.layers[meta.key]);
       const chk = document.getElementById(meta.checkboxId);
       if (chk) chk.checked = active;
@@ -274,6 +258,32 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
         chip.setAttribute('aria-pressed', String(active));
       }
     }
+  }
+
+  function syncSkyLayerUI() {
+    for (const meta of SKY_LAYER_META) {
+      const active = Boolean(state.skyLayers[meta.key]);
+      const chk = document.getElementById(meta.checkboxId);
+      if (chk) chk.checked = active;
+      const chip = document.querySelector(`[data-sky-chip="${meta.key}"]`);
+      if (chip) {
+        chip.classList.toggle('is-active', active);
+        chip.setAttribute('aria-pressed', String(active));
+      }
+    }
+  }
+
+  function syncContextToolbar() {
+    const isHorizon = camera.preset === 'horizon';
+    const orbitChips = document.getElementById('lpQuickLayerChips');
+    const skyChips = document.getElementById('lpSkyQuickChips');
+    const orbitList = document.getElementById('lpOrbitLayersList');
+    const skyList = document.getElementById('lpSkyLayersList');
+    if (orbitChips) orbitChips.hidden = isHorizon;
+    if (skyChips) skyChips.hidden = !isHorizon;
+    if (orbitList) orbitList.hidden = isHorizon;
+    if (skyList) skyList.hidden = !isHorizon;
+    invalidateLayoutCache();
   }
 
   const getMaxZoom = () => (state.trueScale ? 6.0 : 2.1);
@@ -324,6 +334,21 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     });
   }
 
+  for (const meta of SKY_LAYER_META) {
+    const chip = document.querySelector(`[data-sky-chip="${meta.key}"]`);
+    chip?.addEventListener('click', () => {
+      state.skyLayers[meta.key] = !state.skyLayers[meta.key];
+      syncSkyLayerUI();
+      drawCurrent();
+    });
+    const chk = document.getElementById(meta.checkboxId);
+    chk?.addEventListener('change', () => {
+      state.skyLayers[meta.key] = chk.checked;
+      syncSkyLayerUI();
+      drawCurrent();
+    });
+  }
+
   // Camera presets (side automatically aligns perpendicular to Line of Nodes at edge-on pitch 0 deg!)
   function setCameraPreset(presetKey) {
     const p = CAMERA_PRESETS[presetKey];
@@ -336,6 +361,7 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
       state.timeMode = 'day';
       syncTimeModeUI();
     }
+    syncContextToolbar();
     document.querySelectorAll('[data-cam-preset]').forEach((btn) => {
       const isActive = btn.getAttribute('data-cam-preset') === p.id;
       btn.classList.toggle('is-active', isActive);
@@ -685,9 +711,11 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
       timeMode: 'orbit',
       insetExpanded: false,
       trueScale: false,
-      layers: { ...DEFAULT_STATE.layers }
+      layers: { ...DEFAULT_STATE.layers },
+      skyLayers: { ...DEFAULT_STATE.skyLayers }
     });
     syncLayerUI();
+    syncSkyLayerUI();
     syncTimeModeUI();
     syncTrueScaleUI();
     invalidateLayoutCache();
@@ -714,7 +742,7 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
           <h3>${m.plainTitle}</h3>
           <p>${m.desc}</p>
           <div style="margin-top:auto;padding-top:0.3rem;">
-            <button type="button" class="lp-btn-primary" data-start-mission="${m.id}">เริ่มภารกิจบนเวที</button>
+            <button type="button" class="lp-btn-primary" data-start-mission="${m.id}">เริ่มทำปฏิบัติการ</button>
           </div>
         </article>
       `).join('');
@@ -738,7 +766,7 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
           </div>
           <div class="lp-explanation" id="exp-${p.id}" hidden></div>
           <div style="margin-top:auto;padding-top:0.2rem;">
-            <button type="button" class="lp-mini-btn" data-sim-prob="${p.id}">จำลองโจทย์นี้บนเวที</button>
+            <button type="button" class="lp-mini-btn" data-sim-prob="${p.id}">ดูภาพจำลองของโจทย์นี้</button>
           </div>
         </article>
       `).join('');
@@ -1087,8 +1115,10 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
   // Initial render (NO unconditional rAF loop — 0% idle GPU!)
   setMoonTextureLoadCallback(() => drawCurrent());
   syncLayerUI();
+  syncSkyLayerUI();
   syncTimeModeUI();
   syncTrueScaleUI();
+  syncContextToolbar();
   renderStaticMath(document);
   renderMissionsAndProblems();
   drawCurrent();

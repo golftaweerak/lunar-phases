@@ -179,11 +179,38 @@ body.lp-immersive-tab .lp-workspace {
   overflow: hidden;
 }
 
+/* Explicit single-icon theme toggle rules (overrides .gg-svg-icon display: inline-block) */
+#ggColorModeBtn .gg-theme-icon-sun,
+#ggColorModeBtn .icon-sun {
+  display: inline-block;
+}
+
+#ggColorModeBtn .gg-theme-icon-moon,
+#ggColorModeBtn .icon-moon {
+  display: none;
+}
+
+html:not(.dark):not([data-color-mode="dark"]) #ggColorModeBtn .gg-theme-icon-sun,
+html:not(.dark):not([data-color-mode="dark"]) #ggColorModeBtn .icon-sun,
+html[data-color-mode="light"] #ggColorModeBtn .gg-theme-icon-sun,
+html[data-color-mode="light"] #ggColorModeBtn .icon-sun {
+  display: none;
+}
+
+html:not(.dark):not([data-color-mode="dark"]) #ggColorModeBtn .gg-theme-icon-moon,
+html:not(.dark):not([data-color-mode="dark"]) #ggColorModeBtn .icon-moon,
+html[data-color-mode="light"] #ggColorModeBtn .gg-theme-icon-moon,
+html[data-color-mode="light"] #ggColorModeBtn .icon-moon {
+  display: inline-block;
+}
+
 .lp-tab-panel[hidden],
 .lp-eclipse-badge[hidden],
 .lp-first-tip[hidden],
 .lp-checklist-card[hidden],
-.lp-checklist-list[hidden] {
+.lp-checklist-list[hidden],
+.lp-chip-bar[hidden],
+.lp-layer-list[hidden] {
   display: none !important;
 }
 
@@ -956,11 +983,21 @@ html[data-color-mode="dark"] .lp-select {
 .lp-chart-card h2 {
   font-family: var(--gg-font-heading);
   font-size: 0.98rem;
-  margin: 0 0 0.25rem;
+  margin: 0 0 0.16rem;
+}
+
+.lp-chart-formula {
+  margin: 0.18rem 0 0.5rem;
+  font-size: 0.9rem;
+  color: var(--lp-accent);
+  overflow-x: auto;
+  min-height: 1.45em;
 }
 
 .lp-chart-card p {
   font-size: 0.78rem;
+  line-height: 1.55;
+  text-wrap: pretty;
   color: var(--lp-muted);
   margin: 0 0 0.75rem;
 }

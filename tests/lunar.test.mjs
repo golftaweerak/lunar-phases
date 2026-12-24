@@ -43,7 +43,7 @@ import {
   computeTrueScaleGeometry,
   LUNAR_DAY_HOURS
 } from '../js/lunar-engine.js';
-import { CAMERA_PRESETS, resolveLabelCollisions, createProjector, computeHorizonDomeLimb } from '../js/projection3d.js';
+import { CAMERA_PRESETS, resolveLabelCollisions, createProjector, computeHorizonDomeLimb, computeObserverElongationArc3D } from '../js/projection3d.js';
 import { plainFallbackFromTex, tokenizeCanvasMath } from '../js/math-render.js';
 import { getNodeChartFooterLayout } from '../js/charts.js';
 import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from '../js/missions.js';
@@ -389,14 +389,91 @@ test('index.html enforces astronomy category, hidden nightVisionBtn, and require
   }
 });
 
-test('sw.js sets CACHE_NAME lunar-phases-v8, precaches moon-texture.jpg, ignores search, and caches KaTeX 0.19.1', () => {
+test('sw.js sets CACHE_NAME lunar-phases-v9, precaches moon-texture.jpg, ignores search, and caches KaTeX 0.19.1', () => {
   const sw = readText('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'lunar-phases-v8'"));
+  assert.ok(sw.includes("CACHE_NAME = 'lunar-phases-v9'"));
   assert.ok(sw.includes("'./assets/moon-texture.jpg'"));
   assert.ok(sw.includes('{ ignoreSearch: true }'));
   assert.ok(sw.includes('katex@0.19.1'));
   assert.ok(sw.includes('katex.min.css'));
   assert.ok(sw.includes('katex.min.js'));
+});
+
+test('v9: Zero "เวที" wording across all lunar-phases UI source files', () => {
+  const files = [
+    'index.html',
+    'js/app.js',
+    'js/canvas-renderer.js',
+    'js/missions.js',
+    'js/charts.js',
+    'js/lunar-engine.js',
+    'styles/main.css'
+  ];
+  for (const rel of files) {
+    assert.equal(readText(rel).includes('เวที'), false, `Found forbidden word "เวที" in ${rel}`);
+  }
+});
+
+test('v9: #ggColorModeBtn explicitly toggles single icon between dark and light modes', () => {
+  const css = readText('styles/main.css');
+  assert.ok(css.includes('#ggColorModeBtn .gg-theme-icon-sun'));
+  assert.ok(css.includes('#ggColorModeBtn .gg-theme-icon-moon'));
+  assert.ok(css.includes('html[data-color-mode="light"] #ggColorModeBtn .gg-theme-icon-sun'));
+  assert.ok(css.includes('html[data-color-mode="light"] #ggColorModeBtn .gg-theme-icon-moon'));
+});
+
+test('v9: computeObserverElongationArc3D builds exact SLERP radii at 45°, 90°, 135°, 180°', () => {
+  const domeR = 200;
+  const rArc = domeR * 0.36;
+  const makeVec = (deg) => ({
+    x: Math.cos((deg * Math.PI) / 180),
+    y: 0.25,
+    z: -Math.sin((deg * Math.PI) / 180)
+  });
+
+  for (const [deg, expectRight] of [[45, false], [90, true], [135, false], [180, false]]) {
+    const s = { x: 1, y: 0, z: 0 };
+    const m = deg === 180 ? { x: -1, y: 0, z: 0 } : { x: Math.cos((deg * Math.PI) / 180), y: 0, z: -Math.sin((deg * Math.PI) / 180) };
+    const res = computeObserverElongationArc3D(s, m, domeR, { sectorScale: 0.36, steps: 36 });
+    assert.ok(Math.abs(res.angleDeg - deg) < 1e-4, `Expected ${deg}°, got ${res.angleDeg}`);
+    assert.equal(res.isRightAngle, expectRight);
+    assert.equal(res.rightAngleCornerPts.length, expectRight ? 3 : 0);
+    for (const pt of res.sectorArcPts) {
+      assert.ok(Math.abs(Math.hypot(pt.x, pt.y, pt.z) - rArc) < 1e-6);
+    }
+    for (const pt of res.greatCirclePts) {
+      assert.ok(Math.abs(Math.hypot(pt.x, pt.y, pt.z) - domeR) < 1e-6);
+    }
+  }
+  const oblique = computeObserverElongationArc3D({ x: 1, y: 0.25, z: 0 }, makeVec(90), domeR);
+  assert.ok(oblique.sectorArcPts.every((p) => Math.abs(Math.hypot(p.x, p.y, p.z) - rArc) < 1e-6));
+});
+
+test('v9: skyLayers 6-switch toolbar, Full Sphere mode, below-horizon dimming, and 2-line chart formulas', () => {
+  const appSrc = readText('js/app.js');
+  for (const key of ['fullSphere', 'elongationArc', 'diurnalPaths', 'altAzArcs', 'skyGrid', 'celestialPole']) {
+    assert.ok(appSrc.includes(key), `Missing skyLayer key ${key} in app.js`);
+  }
+  assert.ok(appSrc.includes('เริ่มทำปฏิบัติการ'));
+  assert.ok(appSrc.includes('ดูภาพจำลองของโจทย์นี้'));
+  assert.ok(appSrc.includes('syncContextToolbar'));
+
+  const html = readText('index.html');
+  assert.ok(html.includes('id="lpSkyQuickChips"'));
+  assert.ok(html.includes('id="lpSkyLayersList"'));
+  for (const id of ['chkSkyFullSphere', 'chkSkyElongationArc', 'chkSkyDiurnalPaths', 'chkSkyAltAzArcs', 'chkSkyGrid', 'chkSkyCelestialPole']) {
+    assert.ok(html.includes(`id="${id}"`), `Missing sky switch #${id}`);
+  }
+  assert.ok(html.includes('class="lp-chart-formula"'));
+  assert.ok(html.includes('กราฟดิถี • อุปราคา • น้ำขึ้น-ลง'));
+  assert.ok(html.includes('./styles/main.css?v=9'));
+  assert.ok(html.includes('./js/app.js?v=9'));
+
+  const renSrc = readText('js/canvas-renderer.js');
+  assert.ok(renSrc.includes('computeObserverElongationArc3D'));
+  assert.ok(renSrc.includes('Na (ใต้เท้า)'));
+  assert.ok(renSrc.includes('ดวงจันทร์ลับขอบฟ้า'));
+  assert.ok(renSrc.includes('ขึ้นเวลา ${solved.sky.riseText}'));
 });
 
 test('v8: computeHorizonDomeLimb joins upper dome arch to horizon ellipse with 0.00 px gap across yaw/pitch', () => {
@@ -435,7 +512,7 @@ test('v8: CAMERA_PRESETS.horizon uses yawDeg -38 and pitchDeg 24 with SphericalA
   assert.ok(renSrc.includes('จุดตก'));
   assert.ok(renSrc.includes('Az ${mAz.toFixed(0)}°'));
   assert.ok(renSrc.includes('Alt ${mAlt.toFixed(0)}°'));
-  assert.ok(renSrc.includes('ใต้ขอบฟ้า (Alt'));
+  assert.ok(renSrc.includes('ดวงจันทร์ลับขอบฟ้า'));
 
   const css = readText('styles/main.css');
   assert.ok(css.includes('width: fit-content;'));
@@ -443,8 +520,8 @@ test('v8: CAMERA_PRESETS.horizon uses yawDeg -38 and pitchDeg 24 with SphericalA
   assert.ok(toastMatch && toastMatch[1].includes('top:') && !toastMatch[1].includes('bottom: 84px'));
 
   const html = readText('index.html');
-  assert.ok(html.includes('./styles/main.css?v=8'));
-  assert.ok(html.includes('./js/app.js?v=8'));
+  assert.ok(html.includes('./styles/main.css?v=9'));
+  assert.ok(html.includes('./js/app.js?v=9'));
 });
 
 test('v7: computeTidalEllipsoidAxes yields Prolate Spheroid at Spring/King and Triaxial at Neap', () => {
@@ -509,8 +586,8 @@ test('v7: Classroom split-screen (insetExpanded), trueScale UI, and Chart 2 foot
   const html = readText('index.html');
   assert.ok(html.includes('id="lpTrueScaleChip"'));
   assert.ok(html.includes('id="chkLayerTrueScale"'));
-  assert.ok(html.includes('./styles/main.css?v=8'));
-  assert.ok(html.includes('./js/app.js?v=8'));
+  assert.ok(html.includes('./styles/main.css?v=9'));
+  assert.ok(html.includes('./js/app.js?v=9'));
 
   const approxMeasure = (str, fs) => str.length * fs * 0.52;
   const wide = getNodeChartFooterLayout(480, approxMeasure);
@@ -590,9 +667,9 @@ test('v6: UI, CSS [hidden], math-render save/restore, and manual orbitShape guar
   const html = readText('index.html');
   assert.ok(html.includes('id="lpTimeModeBtn"'));
   assert.ok(html.includes('id="lpChecklistToggleBtn"'));
-  assert.ok(html.includes('กราฟความสว่าง • โหนด • น้ำขึ้น-ลง'));
-  assert.ok(html.includes('./styles/main.css?v=8'));
-  assert.ok(html.includes('./js/app.js?v=8'));
+  assert.ok(html.includes('กราฟดิถี • อุปราคา • น้ำขึ้น-ลง'));
+  assert.ok(html.includes('./styles/main.css?v=9'));
+  assert.ok(html.includes('./js/app.js?v=9'));
 
   assert.equal(getVisualEccentricity(null), 0);
   assert.equal(getVisualEccentricity('custom'), 0);
