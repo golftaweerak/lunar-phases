@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'lunar-phases-';
-const CACHE_NAME = 'lunar-phases-v12';
+const CACHE_NAME = 'lunar-phases-v13';
 const KATEX_CDN_PREFIX = 'https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/';
 const KATEX_PRECACHE = [
   `${KATEX_CDN_PREFIX}katex.min.css`,
@@ -32,7 +32,14 @@ function isCodeAsset(pathname) {
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
-      await cache.addAll(PRECACHE_URLS);
+      await Promise.all(
+        PRECACHE_URLS.map(async (u) => {
+          const req = isCodeAsset(u) ? new Request(u, { cache: 'no-cache' }) : u;
+          const res = await fetch(req);
+          if (!res.ok) throw new Error(`Failed to precache ${u}: ${res.status}`);
+          await cache.put(u, res);
+        })
+      );
       await Promise.allSettled(
         KATEX_PRECACHE.map(async (url) => {
           const res = await fetch(url, { mode: 'cors' });
@@ -83,11 +90,11 @@ self.addEventListener('fetch', (event) => {
 
   if (isCodeAsset(url.pathname)) {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
           if (res.ok) {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+            caches.open(CACHE_NAME).then((cache) => cache.put(url.pathname, copy));
           }
           return res;
         })

@@ -18,12 +18,12 @@ import {
   computeMonthlyCurve,
   computeDailyTideCurve,
   getDefaultLayerVisibility
-} from './lunar-engine.js';
-import { CAMERA_PRESETS } from './projection3d.js';
-import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js';
-import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js';
-import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js';
-import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js';
+} from './lunar-engine.js?v=13';
+import { CAMERA_PRESETS } from './projection3d.js?v=13';
+import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js?v=13';
+import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js?v=13';
+import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js?v=13';
+import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js?v=13';
 
 const TIP_STORAGE_KEY = 'lp_tip_dismissed_v1';
 const SPEEDS = [0.5, 1, 2, 4];
