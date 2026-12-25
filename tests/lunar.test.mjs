@@ -391,9 +391,9 @@ test('index.html enforces astronomy category, hidden nightVisionBtn, and require
   }
 });
 
-test('sw.js sets CACHE_NAME lunar-phases-v14, precaches moon-texture.jpg, ignores search, and caches KaTeX 0.19.1', () => {
+test('sw.js sets CACHE_NAME lunar-phases-v15, precaches moon-texture.jpg, ignores search, and caches KaTeX 0.19.1', () => {
   const sw = readText('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'lunar-phases-v14'"));
+  assert.ok(sw.includes("CACHE_NAME = 'lunar-phases-v15'"));
   assert.ok(sw.includes("'./assets/moon-texture.jpg'"));
   assert.ok(sw.includes('{ ignoreSearch: true }'));
   assert.ok(sw.includes('katex@0.19.1'));
@@ -415,7 +415,7 @@ test('v14: all relative ES module imports use ?v=14 and sw.js enforces no-cache 
     assert.ok(matches.length > 0, `Expected relative imports in ${rel}`);
     for (const m of matches) {
       if (m[1].includes('/share/')) {
-        assert.ok(m[1].endsWith('?v=9'), `Shared module import "${m[1]}" in ${rel} must use ?v=9`);
+        assert.ok(m[1].endsWith('?v=10'), `Shared module import "${m[1]}" in ${rel} must use ?v=10`);
       } else {
         assert.ok(m[1].endsWith('?v=14'), `Unversioned or stale import "${m[1]}" in ${rel}`);
       }
@@ -599,7 +599,7 @@ test('v11: 440x956 portrait expanded panel keeps all 5 telemetry lines >= 14px i
   assert.ok(css.includes('calc(var(--lp-dock-bottom) + 106px)'));
 
   const html = readText('index.html');
-  assert.ok(html.includes('aurora-shell.css?v=9'));
+  assert.ok(html.includes('aurora-shell.css?v=10'));
   assert.ok(html.includes('aria-label="ตั้งค่า"'));
   assert.ok(html.includes('gg-sr-only">ตั้งค่า<'));
 

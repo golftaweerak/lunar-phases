@@ -11,7 +11,7 @@ import {
   measureCleanLabel as measureBaseCleanLabel,
   labelCollisionGuard as baseLabelCollisionGuard,
   drawCleanLabel as drawBaseCleanLabel
-} from '../share/canvas-labels.js?v=9';
+} from '../share/canvas-labels.js?v=10';
 
 export const CAMERA_PRESETS = {
   '3d': { id: '3d', label: 'มุม 3 มิติ', yawDeg: -26, pitchDeg: 28, zoom: 1.0 },
