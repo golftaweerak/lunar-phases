@@ -1031,3 +1031,16 @@ export function computeEarthUmbraVisualLength(orbitR, earthR) {
     penumbraRadiusAtOrbit
   };
 }
+
+/**
+ * Pure default layer visibility helper — hides advanced node/apsides overlays
+ * on narrow portrait mobile viewports (<= 640px) so the orbit stays clean.
+ */
+export function getDefaultLayerVisibility(viewportWidth = 1280, viewportHeight = 800) {
+  const w = Number(viewportWidth) || 1280;
+  const h = Number(viewportHeight) || 800;
+  const isNarrowPortrait = w <= 640 && h >= w;
+  return {
+    nodePlane: !isNarrowPortrait
+  };
+}

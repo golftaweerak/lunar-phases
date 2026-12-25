@@ -41,10 +41,11 @@ import {
   computeTidalBulgeRadius,
   computeTidalEllipsoidAxes,
   computeTrueScaleGeometry,
+  getDefaultLayerVisibility,
   LUNAR_DAY_HOURS
 } from '../js/lunar-engine.js';
-import { CAMERA_PRESETS, resolveLabelCollisions, createProjector, computeHorizonDomeLimb, computeObserverElongationArc3D } from '../js/projection3d.js';
-import { computeInsetLayout, computeExpandedPanelLayout } from '../js/canvas-renderer.js';
+import { CAMERA_PRESETS, resolveLabelCollisions, createProjector, computeHorizonDomeLimb, computeObserverElongationArc3D, drawCleanLabel, labelCollisionGuard, getCleanLabelColors } from '../js/projection3d.js';
+import { renderLunarStage, computeInsetLayout, computeExpandedPanelLayout } from '../js/canvas-renderer.js';
 import { plainFallbackFromTex, tokenizeCanvasMath } from '../js/math-render.js';
 import { getNodeChartFooterLayout } from '../js/charts.js';
 import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from '../js/missions.js';
@@ -390,14 +391,172 @@ test('index.html enforces astronomy category, hidden nightVisionBtn, and require
   }
 });
 
-test('sw.js sets CACHE_NAME lunar-phases-v11, precaches moon-texture.jpg, ignores search, and caches KaTeX 0.19.1', () => {
+test('sw.js sets CACHE_NAME lunar-phases-v12, precaches moon-texture.jpg, ignores search, and caches KaTeX 0.19.1', () => {
   const sw = readText('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'lunar-phases-v11'"));
+  assert.ok(sw.includes("CACHE_NAME = 'lunar-phases-v12'"));
   assert.ok(sw.includes("'./assets/moon-texture.jpg'"));
   assert.ok(sw.includes('{ ignoreSearch: true }'));
   assert.ok(sw.includes('katex@0.19.1'));
   assert.ok(sw.includes('katex.min.css'));
   assert.ok(sw.includes('katex.min.js'));
+});
+
+test('v12: getDefaultLayerVisibility suppresses nodePlane on narrow portrait mobile (<= 640px)', () => {
+  assert.equal(getDefaultLayerVisibility(360, 800).nodePlane, false);
+  assert.equal(getDefaultLayerVisibility(390, 844).nodePlane, false);
+  assert.equal(getDefaultLayerVisibility(440, 956).nodePlane, false);
+  assert.equal(getDefaultLayerVisibility(640, 900).nodePlane, false);
+  assert.equal(getDefaultLayerVisibility(1280, 800).nodePlane, true);
+  assert.equal(getDefaultLayerVisibility(844, 390).nodePlane, true);
+});
+
+test('v12: drawCleanLabel emits halo strokeText + fillText with ZERO roundRect/fillRect/strokeRect', () => {
+  for (const [isDark, expectedHalo] of [[true, '#060b19d9'], [false, '#f8fafcd9']]) {
+    const calls = { roundRect: 0, fillRect: 0, strokeRect: 0, strokeText: [], fillText: [] };
+    const ctx = {
+      font: '',
+      lineJoin: '',
+      miterLimit: 10,
+      lineWidth: 1,
+      strokeStyle: '',
+      fillStyle: '',
+      textAlign: 'left',
+      textBaseline: 'alphabetic',
+      save() {},
+      restore() {},
+      beginPath() {},
+      moveTo() {},
+      lineTo() {},
+      stroke() {},
+      measureText: (s) => ({ width: String(s).length * 6.5 }),
+      roundRect() { calls.roundRect += 1; },
+      fillRect() { calls.fillRect += 1; },
+      strokeRect() { calls.strokeRect += 1; },
+      strokeText(text, x, y) {
+        calls.strokeText.push({ text, x, y, strokeStyle: this.strokeStyle, lineWidth: this.lineWidth, lineJoin: this.lineJoin, miterLimit: this.miterLimit });
+      },
+      fillText(text, x, y) {
+        calls.fillText.push({ text, x, y, fillStyle: this.fillStyle });
+      }
+    };
+    drawCleanLabel(ctx, 'แสงอาทิตย์', 180, 220, { minX: 10, maxX: 350, minY: 50, maxY: 700, width: 360, height: 800 }, { isDark, tier: 'secondary', fontSize: 10 });
+    assert.equal(calls.roundRect, 0);
+    assert.equal(calls.fillRect, 0);
+    assert.equal(calls.strokeRect, 0);
+    assert.ok(calls.strokeText.length >= 1, 'Expected halo strokeText pass');
+    assert.ok(calls.fillText.length >= 1, 'Expected foreground fillText pass');
+    assert.equal(calls.strokeText[0].strokeStyle, expectedHalo);
+    assert.equal(calls.strokeText[0].lineJoin, 'round');
+    assert.equal(calls.strokeText[0].miterLimit, 2);
+    assert.ok(calls.strokeText[0].lineWidth >= 3 && calls.strokeText[0].lineWidth <= 3.5);
+    assert.equal(calls.fillText[0].fillStyle, getCleanLabelColors(isDark).secondary);
+  }
+});
+
+test('v12: labelCollisionGuard keeps primary labels and drops overlapping secondary labels on tight bounds', () => {
+  const tight = { minX: 0, maxX: 100, minY: 0, maxY: 28, width: 100, height: 28 };
+  const input = [
+    { sx: 50, sy: 14, w: 60, h: 18, priority: 2, text: 'secondary-drop' },
+    { sx: 50, sy: 14, w: 60, h: 18, priority: 1, text: 'primary-keep' }
+  ];
+  const kept = labelCollisionGuard(input, tight, { minGap: 4, avoidCircles: [], dropSecondaryOnOverlap: true });
+  assert.equal(kept.length, 1);
+  assert.equal(kept[0].text, 'primary-keep');
+});
+
+test('v12: renderLunarStage at 360x800 uses Zero Pill-Badges, clean IPST labels, and respects nodePlane toggle', () => {
+  const makeMockCtx = () => {
+    const noop = () => {};
+    const grad = { addColorStop: noop };
+    const log = { roundRects: [], fillTexts: [], strokeTexts: 0 };
+    return {
+      log,
+      font: '', fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'butt', lineJoin: 'miter',
+      miterLimit: 10, textAlign: 'left', textBaseline: 'alphabetic', globalAlpha: 1, globalCompositeOperation: 'source-over',
+      save: noop, restore: noop, translate: noop, rotate: noop, scale: noop, setTransform: noop,
+      beginPath: noop, closePath: noop, moveTo: noop, lineTo: noop, arc: noop, ellipse: noop, rect: noop,
+      clip: noop, fill: noop, stroke: noop, setLineDash: noop, drawImage: noop,
+      fillRect: noop, strokeRect: noop,
+      createLinearGradient: () => grad,
+      createRadialGradient: () => grad,
+      measureText: (s) => ({ width: String(s).length * 5.8 }),
+      roundRect(x, y, w, h, r) { log.roundRects.push({ x, y, w, h, r }); },
+      strokeText() { log.strokeTexts += 1; },
+      fillText(text, x, y) { log.fillTexts.push(String(text)); }
+    };
+  };
+
+  const baseState = {
+    elongationDeg: 45,
+    localTimeHours: 19.5,
+    latitudeDeg: 15,
+    useTilt: true,
+    inclinationDeg: ORBIT_INCLINATION_DEG,
+    nodeAngleDeg: 45,
+    perigeeAngleDeg: 0,
+    orbitShape: 'exaggerated',
+    distanceKm: MEAN_DISTANCE_KM,
+    tidalLocked: true,
+    showSiderealCompare: false,
+    insetExpanded: false,
+    insetCollapsed: false,
+    insetCorner: 'br',
+    trueScale: false,
+    layers: { sunShadow: true, horizonDisc: true, elongation: true, nodePlane: false, tidalFlag: true, tidalBulge: false },
+    skyLayers: { fullSphere: false, elongationArc: true, diurnalPaths: true, altAzArcs: false, skyGrid: true, celestialPole: true }
+  };
+
+  const forbiddenOrbitPrefixes = ['☉', '☋', 'Ω', '☾', '★', 'A (', 'P (', '(k ='];
+  for (const nodePlane of [false, true]) {
+    for (const preset of ['3d', 'side', 'north']) {
+      const st = { ...baseState, layers: { ...baseState.layers, nodePlane } };
+      const solved = solveLunarState(st);
+      const cam = { ...CAMERA_PRESETS[preset], yawDeg: preset === '3d' ? -26 : CAMERA_PRESETS[preset].yawDeg };
+      const ctx = makeMockCtx();
+      renderLunarStage(ctx, 360, 800, st, solved, cam, { leftOffset: 0, topSafe: 54, bottomSafe: 122, isDark: true, dpr: 1 });
+
+      // Only Compact Moon Pill (1) + expand button glyph (1) may call roundRect in orbit views!
+      assert.equal(ctx.log.roundRects.length, 2, `Unexpected roundRect count (${ctx.log.roundRects.length}) for preset=${preset}, nodePlane=${nodePlane}`);
+      assert.ok(ctx.log.strokeTexts > 0, `Expected halo strokeText calls for preset=${preset}, nodePlane=${nodePlane}`);
+
+      for (const txt of ctx.log.fillTexts) {
+        for (const bad of forbiddenOrbitPrefixes) {
+          assert.equal(txt.includes(bad), false, `Forbidden label token "${bad}" in "${txt}" (preset=${preset}, nodePlane=${nodePlane})`);
+        }
+      }
+
+      const joined = ctx.log.fillTexts.join(' | ');
+      assert.ok(joined.includes('แสงอาทิตย์'), `Expected clean แสงอาทิตย์ label in preset=${preset}`);
+      if (!nodePlane) {
+        for (const hiddenLbl of ['โหนดขึ้น', 'โหนดลง', 'ใกล้สุด', 'ไกลสุด']) {
+          assert.equal(joined.includes(hiddenLbl), false, `Expected "${hiddenLbl}" hidden when nodePlane=false`);
+        }
+      } else if (preset === '3d') {
+        assert.ok(joined.includes('โหนดขึ้น') || joined.includes('โหนดลง') || joined.includes('ใกล้สุด') || joined.includes('ไกลสุด'),
+          'Expected node/apsides labels when nodePlane=true');
+      }
+    }
+  }
+
+  // Horizon dome at 360x800 must also emit zero diagram pill roundRects (only Moon Pill + expand glyph = 2)
+  {
+    const solved = solveLunarState(baseState);
+    const ctx = makeMockCtx();
+    renderLunarStage(ctx, 360, 800, baseState, solved, { ...CAMERA_PRESETS.horizon }, { leftOffset: 0, topSafe: 54, bottomSafe: 122, isDark: true, dpr: 1 });
+    assert.equal(ctx.log.roundRects.length, 2, `Unexpected horizon roundRect count: ${ctx.log.roundRects.length}`);
+    for (const txt of ctx.log.fillTexts) {
+      for (const bad of ['☉', '☋', 'Ω', '☾', '★']) {
+        assert.equal(txt.includes(bad), false, `Forbidden symbol "${bad}" in horizon label "${txt}"`);
+      }
+    }
+  }
+
+  const renSrc = readText('js/canvas-renderer.js');
+  assert.equal(renSrc.includes('drawClampedMathPill'), false, 'canvas-renderer.js must not call drawClampedMathPill');
+  const html = readText('index.html');
+  assert.ok(html.includes('แนวโหนด 5.1° และจุดใกล้–ไกลโลก'));
+  assert.ok(html.includes('./styles/main.css?v=12'));
+  assert.ok(html.includes('./js/app.js?v=12'));
 });
 
 test('v11: 440x956 portrait expanded panel keeps all 5 telemetry lines >= 14px inside bottom border & removes ย่อ (M)', () => {
@@ -466,8 +625,8 @@ test('v10: narrow phone (375px) and short landscape default to Compact Moon Pill
 
 test('v10: Planisphere-clean 1-row top bar, slim 42px dock, landscape @media & Zero-Idle-GPU hold', () => {
   const html = readText('index.html');
-  assert.ok(html.includes('./styles/main.css?v=11'));
-  assert.ok(html.includes('./js/app.js?v=11'));
+  assert.ok(html.includes('./styles/main.css?v=12'));
+  assert.ok(html.includes('./js/app.js?v=12'));
   const unifiedMatch = html.match(/<div class="lp-unified-toolbar"[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/);
   assert.ok(unifiedMatch && unifiedMatch[0].includes('id="lpHudPill"'), '#lpHudPill must sit inside .lp-unified-toolbar');
   assert.ok(html.includes('id="lpResetBtn" aria-label="รีเซ็ต"'));
@@ -558,8 +717,8 @@ test('v9: skyLayers 6-switch toolbar, Full Sphere mode, below-horizon dimming, a
   }
   assert.ok(html.includes('class="lp-chart-formula"'));
   assert.ok(html.includes('กราฟดิถี • อุปราคา • น้ำขึ้น-ลง'));
-  assert.ok(html.includes('./styles/main.css?v=11'));
-  assert.ok(html.includes('./js/app.js?v=11'));
+  assert.ok(html.includes('./styles/main.css?v=12'));
+  assert.ok(html.includes('./js/app.js?v=12'));
 
   const renSrc = readText('js/canvas-renderer.js');
   assert.ok(renSrc.includes('computeObserverElongationArc3D'));
@@ -612,8 +771,8 @@ test('v8: CAMERA_PRESETS.horizon uses yawDeg -38 and pitchDeg 24 with SphericalA
   assert.ok(toastMatch && toastMatch[1].includes('top:') && !toastMatch[1].includes('bottom: 84px'));
 
   const html = readText('index.html');
-  assert.ok(html.includes('./styles/main.css?v=11'));
-  assert.ok(html.includes('./js/app.js?v=11'));
+  assert.ok(html.includes('./styles/main.css?v=12'));
+  assert.ok(html.includes('./js/app.js?v=12'));
 });
 
 test('v7: computeTidalEllipsoidAxes yields Prolate Spheroid at Spring/King and Triaxial at Neap', () => {
@@ -678,8 +837,8 @@ test('v7: Classroom split-screen (insetExpanded), trueScale UI, and Chart 2 foot
   const html = readText('index.html');
   assert.ok(html.includes('id="lpTrueScaleChip"'));
   assert.ok(html.includes('id="chkLayerTrueScale"'));
-  assert.ok(html.includes('./styles/main.css?v=11'));
-  assert.ok(html.includes('./js/app.js?v=11'));
+  assert.ok(html.includes('./styles/main.css?v=12'));
+  assert.ok(html.includes('./js/app.js?v=12'));
 
   const approxMeasure = (str, fs) => str.length * fs * 0.52;
   const wide = getNodeChartFooterLayout(480, approxMeasure);
@@ -760,8 +919,8 @@ test('v6: UI, CSS [hidden], math-render save/restore, and manual orbitShape guar
   assert.ok(html.includes('id="lpTimeModeBtn"'));
   assert.ok(html.includes('id="lpChecklistToggleBtn"'));
   assert.ok(html.includes('กราฟดิถี • อุปราคา • น้ำขึ้น-ลง'));
-  assert.ok(html.includes('./styles/main.css?v=11'));
-  assert.ok(html.includes('./js/app.js?v=11'));
+  assert.ok(html.includes('./styles/main.css?v=12'));
+  assert.ok(html.includes('./js/app.js?v=12'));
 
   assert.equal(getVisualEccentricity(null), 0);
   assert.equal(getVisualEccentricity('custom'), 0);

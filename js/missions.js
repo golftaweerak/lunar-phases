@@ -29,7 +29,7 @@ export const LUNAR_MISSIONS = [
     level: 2,
     plainTitle: 'ระดับ 2: สร้างสุริยุปราคาเต็มดวง (ใกล้โลกที่สุด)',
     desc: 'จัดดวงจันทร์ให้อยู่ตรงจันทร์ดับ (ψ ≈ 0°) บนแนวโหนด (β ≈ 0°) และปรับระยะห่างใกล้ Perigee เพื่อให้เงามืดแตะผิวโลก',
-    presetState: { elongationDeg: 18, localTimeHours: 12, useTilt: true, nodeAngleDeg: 35, perigeeAngleDeg: 0, orbitShape: 'exaggerated', distanceKm: MEAN_DISTANCE_KM },
+    presetState: { elongationDeg: 18, localTimeHours: 12, useTilt: true, nodeAngleDeg: 35, perigeeAngleDeg: 0, orbitShape: 'exaggerated', distanceKm: MEAN_DISTANCE_KM, enableNodePlane: true },
     evaluate(state, solved) {
       const newOk = solved.elongationDeg <= 4 || solved.elongationDeg >= 356;
       const nodeOk = Math.abs(solved.eclipse.eclipticLatDeg) <= 0.5;
@@ -49,7 +49,7 @@ export const LUNAR_MISSIONS = [
     level: 3,
     plainTitle: 'ระดับ 3: เปรียบเทียบสุริยุปราคาวงแหวน (ไกลโลกที่สุด)',
     desc: 'คงตำแหน่งจันทร์ดับและแนวโหนดไว้ แต่เลื่อนระยะดวงจันทร์ไปใกล้ Apogee (406,700 km) เพื่อสังเกตวงแหวนไฟ',
-    presetState: { elongationDeg: 0, localTimeHours: 12, useTilt: true, nodeAngleDeg: 0, perigeeAngleDeg: 0, orbitShape: 'exaggerated', distanceKm: PERIGEE_KM },
+    presetState: { elongationDeg: 0, localTimeHours: 12, useTilt: true, nodeAngleDeg: 0, perigeeAngleDeg: 0, orbitShape: 'exaggerated', distanceKm: PERIGEE_KM, enableNodePlane: true },
     evaluate(state, solved) {
       const distOk = solved.distanceKm >= 390000;
       const ratioOk = solved.eclipse.angularRatio < 1;
@@ -67,7 +67,7 @@ export const LUNAR_MISSIONS = [
     level: 4,
     plainTitle: 'ระดับ 4: สร้างจันทรุปราคาเต็มดวง (พระจันทร์สีแดงอิฐ)',
     desc: 'จัดตำแหน่งจันทร์เพ็ญ (ψ ≈ 180°) ให้ตรงแนวโหนด (Ω ≈ 0° หรือ 180°) เพื่อพาดวงจันทร์เข้าไปในกรวยเงามืดของโลกทั้งดวง',
-    presetState: { elongationDeg: 180, localTimeHours: 0, useTilt: true, nodeAngleDeg: 75, distanceKm: MEAN_DISTANCE_KM },
+    presetState: { elongationDeg: 180, localTimeHours: 0, useTilt: true, nodeAngleDeg: 75, distanceKm: MEAN_DISTANCE_KM, enableNodePlane: true },
     evaluate(state, solved) {
       const fullOk = Math.abs(solved.elongationDeg - 180) <= 3;
       const latOk = Math.abs(solved.eclipse.eclipticLatDeg) <= 0.45;

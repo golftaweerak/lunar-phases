@@ -215,13 +215,31 @@ export function measureMathTokens(ctx, tokens, basePx = 11, baseWeight = '600', 
   return width;
 }
 
-export function drawMathTokens(ctx, tokens, cx, cy, color, basePx = 11, baseWeight = '600', baseFamily = 'Sarabun, sans-serif', align = 'center') {
+export function drawMathTokens(ctx, tokens, cx, cy, color, basePx = 11, baseWeight = '600', baseFamily = 'Sarabun, sans-serif', align = 'center', haloOpts = null) {
   ctx.save();
   const totalW = measureMathTokens(ctx, tokens, basePx, baseWeight, baseFamily);
-  let x = align === 'left' ? cx : (align === 'right' ? cx - totalW : cx - totalW / 2);
-  ctx.fillStyle = color;
+  const startX = align === 'left' ? cx : (align === 'right' ? cx - totalW : cx - totalW / 2);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
+
+  // Pass 1: optional clean halo outline behind text (zero capsule box!)
+  if (haloOpts && haloOpts.color && typeof ctx.strokeText === 'function') {
+    ctx.lineJoin = 'round';
+    ctx.miterLimit = 2;
+    ctx.lineWidth = haloOpts.width ?? 3.2;
+    ctx.strokeStyle = haloOpts.color;
+    let x = startX;
+    for (const tok of tokens) {
+      ctx.font = getMathTokenFont(tok.kind, basePx, baseWeight, baseFamily);
+      const dy = tok.kind === 'sub' ? basePx * 0.27 : 0;
+      ctx.strokeText(tok.value, x, cy + dy);
+      x += ctx.measureText(tok.value).width;
+    }
+  }
+
+  // Pass 2: crisp foreground glyph fill
+  ctx.fillStyle = color;
+  let x = startX;
   for (const tok of tokens) {
     ctx.font = getMathTokenFont(tok.kind, basePx, baseWeight, baseFamily);
     const dy = tok.kind === 'sub' ? basePx * 0.27 : 0;

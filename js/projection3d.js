@@ -517,6 +517,131 @@ export function resolveLabelCollisions(labels, bounds = null, minGap = 4, avoidC
   return items;
 }
 
+export function getCleanLabelColors(isDark = true) {
+  return isDark !== false
+    ? {
+        halo: '#060b19d9',
+        primary: '#e2e8f0',
+        secondary: 'rgba(148, 163, 184, 0.78)',
+        leader: 'rgba(148, 163, 184, 0.42)'
+      }
+    : {
+        halo: '#f8fafcd9',
+        primary: '#1e293b',
+        secondary: 'rgba(71, 85, 105, 0.82)',
+        leader: 'rgba(71, 85, 105, 0.40)'
+      };
+}
+
+export function measureCleanLabel(ctx, text, opts = {}) {
+  const { fontSize = 11, padX = 3, padY = 2, tier = 'secondary' } = opts;
+  const weight = opts.weight || (tier === 'primary' ? '600' : '500');
+  const tokens = tokenizeCanvasMath(text);
+  const textW = measureMathTokens(ctx, tokens, fontSize, weight);
+  return {
+    w: textW + padX * 2,
+    // Reserve vertical headroom for Thai upper/lower vowels and tone marks
+    h: Math.ceil(fontSize * 1.55) + padY * 2
+  };
+}
+
+export function labelCollisionGuard(labels, bounds = null, { minGap = 4, avoidCircles = [], dropSecondaryOnOverlap = true } = {}) {
+  const resolved = resolveLabelCollisions(labels, bounds, minGap, avoidCircles);
+  const indexed = resolved.map((item, idx) => ({ item, idx }));
+  indexed.sort((a, b) => {
+    const pa = a.item.priority ?? a.item.opts?.priority ?? 1;
+    const pb = b.item.priority ?? b.item.opts?.priority ?? 1;
+    return pa !== pb ? pa - pb : a.idx - b.idx;
+  });
+
+  const accepted = [];
+  for (const { item } of indexed) {
+    const prio = item.priority ?? item.opts?.priority ?? 1;
+    if (dropSecondaryOnOverlap && prio > 1) {
+      const collides = accepted.some((acc) => {
+        const dx = Math.abs(item.sx - acc.sx);
+        const dy = Math.abs(item.sy - acc.sy);
+        return dx < (item.w + acc.w) / 2 + minGap - 0.25
+          && dy < (item.h + acc.h) / 2 + minGap - 0.25;
+      });
+      if (collides) continue;
+    }
+    accepted.push(item);
+  }
+  return accepted;
+}
+
+/**
+ * Textbook-Clean Halo Text Renderer (Zero Pill-Badge Rule).
+ * Strictly zero roundRect/fillRect/strokeRect — uses a soft canvas-matching halo stroke.
+ */
+export function drawCleanLabel(ctx, text, sx, sy, bounds = null, opts = {}) {
+  const {
+    isDark = true,
+    tier = 'secondary',
+    fontSize = 11,
+    align = 'center',
+    padX = 3,
+    padY = 2,
+    haloWidth = 3.2,
+    leaderFrom = null
+  } = opts;
+  const pal = getCleanLabelColors(isDark);
+  const fillColor = opts.color || pal[tier] || pal.secondary;
+  const haloColor = opts.haloColor || pal.halo;
+  const weight = opts.weight || (tier === 'primary' ? '600' : '500');
+
+  const tokens = tokenizeCanvasMath(text);
+  const { w, h } = measureCleanLabel(ctx, text, { fontSize, padX, padY, weight, tier });
+
+  let cx = sx;
+  let cy = sy;
+  if (bounds) {
+    const minLeft = bounds.minX ?? 10;
+    const maxRight = bounds.maxX ?? (bounds.width - 10);
+    const minX = align === 'left' ? minLeft : (align === 'right' ? minLeft + w : minLeft + w / 2);
+    const maxX = align === 'left' ? maxRight - w : (align === 'right' ? maxRight : maxRight - w / 2);
+    const minY = (bounds.minY ?? 10) + h / 2;
+    const maxY = (bounds.maxY ?? (bounds.height - 10)) - h / 2;
+    if (maxX >= minX) cx = Math.max(minX, Math.min(maxX, cx));
+    if (maxY >= minY) cy = Math.max(minY, Math.min(maxY, cy));
+  }
+
+  if (leaderFrom && Number.isFinite(leaderFrom.sx) && Number.isFinite(leaderFrom.sy)) {
+    const targetX = align === 'left' ? cx + w / 2 : (align === 'right' ? cx - w / 2 : cx);
+    const dx = targetX - leaderFrom.sx;
+    const dy = cy - leaderFrom.sy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 13) {
+      const stopDist = Math.max(0, dist - Math.min(dist * 0.45, Math.max(h * 0.55, 6)));
+      const endX = leaderFrom.sx + (dx / dist) * stopDist;
+      const endY = leaderFrom.sy + (dy / dist) * stopDist;
+      ctx.save();
+      ctx.strokeStyle = pal.leader;
+      ctx.lineWidth = 1;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(leaderFrom.sx, leaderFrom.sy);
+      ctx.lineTo(endX, endY);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  drawMathTokens(
+    ctx,
+    tokens,
+    cx,
+    cy,
+    fillColor,
+    fontSize,
+    weight,
+    'Sarabun, sans-serif',
+    align,
+    { color: haloColor, width: haloWidth }
+  );
+}
+
 export function drawClampedMathPill(ctx, text, sx, sy, bounds = null, opts = {}) {
   const {
     bg = 'rgba(15, 23, 42, 0.84)',
@@ -568,7 +693,7 @@ export function drawMathPill(ctx, text, sx, sy, opts = {}) {
 
 export function drawLabel3D(ctx, proj, pos, text, opts = {}) {
   const p = proj.project(pos.x, pos.y, pos.z);
-  drawClampedMathPill(ctx, text, p.sx + (opts.offsetX || 0), p.sy + (opts.offsetY || 0), opts.clampBounds || null, opts);
+  drawCleanLabel(ctx, text, p.sx + (opts.offsetX || 0), p.sy + (opts.offsetY || 0), opts.clampBounds || null, opts);
 }
 
 /**

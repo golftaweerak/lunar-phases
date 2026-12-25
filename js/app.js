@@ -16,7 +16,8 @@ import {
   ageToElongation,
   solveLunarState,
   computeMonthlyCurve,
-  computeDailyTideCurve
+  computeDailyTideCurve,
+  getDefaultLayerVisibility
 } from './lunar-engine.js';
 import { CAMERA_PRESETS } from './projection3d.js';
 import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js';
@@ -32,9 +33,9 @@ const PRESETS = {
   'first-quarter': { elongationDeg: 90, localTimeHours: 18, useTilt: true, nodeAngleDeg: 55, orbitShape: 'exaggerated' },
   full: { elongationDeg: 180, localTimeHours: 0, useTilt: true, nodeAngleDeg: 55, orbitShape: 'exaggerated' },
   'last-quarter': { elongationDeg: 270, localTimeHours: 6, useTilt: true, nodeAngleDeg: 55, orbitShape: 'exaggerated' },
-  'solar-total': { elongationDeg: 0, localTimeHours: 12, useTilt: true, nodeAngleDeg: 0, perigeeAngleDeg: 0, orbitShape: 'exaggerated' },
-  'solar-annular': { elongationDeg: 0, localTimeHours: 12, useTilt: true, nodeAngleDeg: 0, perigeeAngleDeg: 180, orbitShape: 'exaggerated' },
-  'lunar-total': { elongationDeg: 180, localTimeHours: 0, useTilt: true, nodeAngleDeg: 0, orbitShape: 'exaggerated' },
+  'solar-total': { elongationDeg: 0, localTimeHours: 12, useTilt: true, nodeAngleDeg: 0, perigeeAngleDeg: 0, orbitShape: 'exaggerated', enableNodePlane: true },
+  'solar-annular': { elongationDeg: 0, localTimeHours: 12, useTilt: true, nodeAngleDeg: 0, perigeeAngleDeg: 180, orbitShape: 'exaggerated', enableNodePlane: true },
+  'lunar-total': { elongationDeg: 180, localTimeHours: 0, useTilt: true, nodeAngleDeg: 0, orbitShape: 'exaggerated', enableNodePlane: true },
   'spring-tide': { elongationDeg: 180, localTimeHours: 0, useTilt: true, nodeAngleDeg: 55, perigeeAngleDeg: 90, orbitShape: 'exaggerated', enableTidalBulge: true },
   'neap-tide': { elongationDeg: 90, localTimeHours: 18, useTilt: true, nodeAngleDeg: 55, orbitShape: 'exaggerated', enableTidalBulge: true }
 };
@@ -117,6 +118,7 @@ function showToast(msg) {
 
 export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
   const state = structuredClone(DEFAULT_STATE);
+  Object.assign(state.layers, getDefaultLayerVisibility(window.innerWidth, window.innerHeight));
   const camera = {
     preset: '3d',
     yawDeg: CAMERA_PRESETS['3d'].yawDeg,
@@ -538,10 +540,15 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
 
   function applyPresetState(patch) {
     if (!patch) return;
-    const { enableTidalBulge, ...rest } = patch;
+    const { enableTidalBulge, enableNodePlane, ...rest } = patch;
     Object.assign(state, rest);
     if (enableTidalBulge) {
       state.layers.tidalBulge = true;
+    }
+    if (enableNodePlane) {
+      state.layers.nodePlane = true;
+    }
+    if (enableTidalBulge || enableNodePlane) {
       syncLayerUI();
     }
   }
@@ -597,11 +604,19 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
   });
   slNodeAngle?.addEventListener('input', () => {
     state.nodeAngleDeg = wrap360(Number(slNodeAngle.value));
+    if (!state.layers.nodePlane) {
+      state.layers.nodePlane = true;
+      syncLayerUI();
+    }
     drawCurrent();
   });
   slPerigeeAngle?.addEventListener('input', () => {
     state.perigeeAngleDeg = wrap360(Number(slPerigeeAngle.value));
     if (state.orbitShape === 'circle') state.orbitShape = 'exaggerated';
+    if (!state.layers.nodePlane) {
+      state.layers.nodePlane = true;
+      syncLayerUI();
+    }
     drawCurrent();
   });
   chkExaggerateOrbit?.addEventListener('change', () => {
@@ -637,6 +652,10 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
         state.perigeeAngleDeg = wrap360(state.elongationDeg - 180);
       } else if (snap === 'circle') {
         state.orbitShape = 'circle';
+      }
+      if ((snap === 'perigee' || snap === 'apogee') && !state.layers.nodePlane) {
+        state.layers.nodePlane = true;
+        syncLayerUI();
       }
       drawCurrent();
     });
@@ -721,7 +740,7 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
       insetCollapsed: false,
       insetCorner: 'br',
       trueScale: false,
-      layers: { ...DEFAULT_STATE.layers },
+      layers: { ...DEFAULT_STATE.layers, ...getDefaultLayerVisibility(window.innerWidth, window.innerHeight) },
       skyLayers: { ...DEFAULT_STATE.skyLayers }
     });
     document.body.classList.remove('lp-split-active');

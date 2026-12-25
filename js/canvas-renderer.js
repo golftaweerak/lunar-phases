@@ -42,9 +42,9 @@ import {
   computeObserverElongationArc3D,
   drawDisc3D,
   drawConeFrustum3D,
-  drawClampedMathPill,
-  measureMathPill,
-  resolveLabelCollisions,
+  drawCleanLabel,
+  measureCleanLabel,
+  labelCollisionGuard,
   sampleCircle3D
 } from './projection3d.js';
 import { tokenizeCanvasMath, drawMathTokens } from './math-render.js';
@@ -602,7 +602,7 @@ export function drawMoonDiscPhase(ctx, cx, cy, radius, elongationDeg, {
   ctx.restore();
 }
 
-function queueLabel3D(queue, proj, pos, text, opts = {}) {
+function queueCleanLabel3D(queue, proj, pos, text, opts = {}) {
   const p = proj.project(pos.x, pos.y, pos.z);
   queue.push({
     sx: p.sx + (opts.offsetX || 0),
@@ -610,6 +610,46 @@ function queueLabel3D(queue, proj, pos, text, opts = {}) {
     text,
     opts
   });
+}
+
+function queueRadialCleanLabel(queue, proj, pos, origin, text, opts = {}) {
+  const pPos = proj.project(pos.x, pos.y, pos.z);
+  const pOri = proj.project(origin.x, origin.y, origin.z);
+  let dx = pPos.sx - pOri.sx;
+  let dy = pPos.sy - pOri.sy;
+  const len = Math.hypot(dx, dy);
+  if (len > 1e-3) {
+    dx /= len;
+    dy /= len;
+  } else {
+    dx = 0;
+    dy = -1;
+  }
+  const radialOffsetPx = opts.radialOffsetPx ?? 13;
+  queue.push({
+    sx: pPos.sx + dx * radialOffsetPx + (opts.offsetX || 0),
+    sy: pPos.sy + dy * radialOffsetPx + (opts.offsetY || 0),
+    text,
+    opts: {
+      ...opts,
+      leaderFrom: opts.useLeader ? { sx: pPos.sx, sy: pPos.sy } : null
+    }
+  });
+}
+
+function drawAnchorDot(ctx, proj, pos, color, radius = 2.8, strokeColor = null) {
+  const p = proj.project(pos.x, pos.y, pos.z);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(p.sx, p.sy, radius, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+  if (strokeColor) {
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function computeViewportEdgeHit(p0, pDir, width, height) {
@@ -751,12 +791,12 @@ function drawSunRaysAndShadows(ctx, proj, width, height, moonPos, earthR, moonR,
     }
   }
 
-  // Queue clamped Sun label
-  queueLabel3D(labelQueue, proj, { x: orbitR * 1.28, y: earthR * 2.25, z: 0 }, '☉ แสงอาทิตย์', {
-    bg: isDark ? 'rgba(120, 53, 15, 0.88)' : 'rgba(254, 243, 199, 0.96)',
-    border: isDark ? 'rgba(251, 191, 36, 0.65)' : 'rgba(217, 119, 6, 0.5)',
-    color: isDark ? '#fef3c7' : '#78350f',
-    fontSize: 10.5
+  // Frameless Sun label beside outer bottom/right solar arrow (never crosses orbit line)
+  queueCleanLabel3D(labelQueue, proj, { x: orbitR * 1.24, y: -earthR * 2.15, z: orbitR * 0.54 }, 'แสงอาทิตย์', {
+    isDark,
+    tier: 'secondary',
+    fontSize: 10,
+    priority: 2
   });
 }
 
@@ -1046,13 +1086,11 @@ function drawEarthAndObserver(ctx, proj, earthR, solved, showHorizonDisc, pitchD
   if (pitchDeg <= 72 && !isNorthView) {
     drawLine3D(ctx, proj, { x: 0, y: -earthR * 1.6, z: 0 }, { x: 0, y: earthR * 1.9, z: 0 }, isDark ? 'rgba(125, 211, 252, 0.48)' : 'rgba(2, 132, 199, 0.48)', 1.4, [4, 3]);
     if (!isNarrowCanvas || zoom >= 1.25) {
-      queueLabel3D(labelQueue, proj, { x: 0, y: earthR * 2.25, z: 0 }, 'ขั้วเหนือสุริยวิถี', {
-        bg: isDark ? 'rgba(2, 132, 199, 0.72)' : 'rgba(224, 242, 254, 0.96)',
-        border: isDark ? 'rgba(125, 211, 252, 0.65)' : 'rgba(2, 132, 199, 0.5)',
-        color: isDark ? '#e0f2fe' : '#0369a1',
-        fontSize: 9.2,
-        padX: 5.5,
-        padY: 1.5
+      queueCleanLabel3D(labelQueue, proj, { x: 0, y: earthR * 2.25, z: 0 }, 'ขั้วเหนือสุริยวิถี', {
+        isDark,
+        tier: 'secondary',
+        fontSize: 9.5,
+        priority: 2
       });
     }
   }
@@ -1067,13 +1105,11 @@ function drawEarthAndObserver(ctx, proj, earthR, solved, showHorizonDisc, pitchD
       { h: 6, label: '06:00' }
     ]) {
       const theta = d2r((ck.h - 12) * 15);
-      queueLabel3D(labelQueue, proj, { x: Math.cos(theta) * clockR, y: 0, z: -Math.sin(theta) * clockR }, ck.label, {
-        bg: isDark ? 'rgba(15, 23, 42, 0.80)' : 'rgba(255, 255, 255, 0.90)',
-        border: isDark ? 'rgba(148, 163, 184, 0.34)' : 'rgba(15, 23, 42, 0.18)',
-        color: isDark ? '#cbd5e1' : '#334155',
+      queueCleanLabel3D(labelQueue, proj, { x: Math.cos(theta) * clockR, y: 0, z: -Math.sin(theta) * clockR }, ck.label, {
+        isDark,
+        tier: 'secondary',
         fontSize: 9,
-        padX: 4,
-        padY: 1.5
+        priority: 2
       });
     }
   }
@@ -1107,31 +1143,25 @@ function drawEarthAndObserver(ctx, proj, earthR, solved, showHorizonDisc, pitchD
       const westTip = { x: obsPos.x + uWest.x * earthR * 0.56, y: 0, z: obsPos.z + uWest.z * earthR * 0.56 };
       drawLine3D(ctx, proj, westTip, eastTip, isDark ? '#34d399' : '#059669', 1.8);
       if (!dimmed) {
-        queueLabel3D(labelQueue, proj, { x: obsPos.x + uEast.x * earthR * 0.72, y: 0, z: obsPos.z + uEast.z * earthR * 0.72 }, 'E', {
-          bg: isDark ? 'rgba(6, 78, 59, 0.90)' : 'rgba(209, 250, 229, 0.96)',
-          border: '#10b981',
-          color: isDark ? '#6ee7b7' : '#065f46',
-          fontSize: 8.5,
-          padX: 3,
-          padY: 1
+        queueCleanLabel3D(labelQueue, proj, { x: obsPos.x + uEast.x * earthR * 0.72, y: 0, z: obsPos.z + uEast.z * earthR * 0.72 }, 'E', {
+          isDark,
+          tier: 'primary',
+          fontSize: 9.5,
+          priority: 1
         });
-        queueLabel3D(labelQueue, proj, { x: obsPos.x + uWest.x * earthR * 0.72, y: 0, z: obsPos.z + uWest.z * earthR * 0.72 }, 'W', {
-          bg: isDark ? 'rgba(6, 78, 59, 0.90)' : 'rgba(209, 250, 229, 0.96)',
-          border: '#10b981',
-          color: isDark ? '#6ee7b7' : '#065f46',
-          fontSize: 8.5,
-          padX: 3,
-          padY: 1
+        queueCleanLabel3D(labelQueue, proj, { x: obsPos.x + uWest.x * earthR * 0.72, y: 0, z: obsPos.z + uWest.z * earthR * 0.72 }, 'W', {
+          isDark,
+          tier: 'primary',
+          fontSize: 9.5,
+          priority: 1
         });
         const zenTip = { x: obsNormal.x * (earthR + earthR * 0.95), y: 0, z: obsNormal.z * (earthR + earthR * 0.95) };
         drawLine3D(ctx, proj, obsPos, zenTip, isDark ? '#34d399' : '#059669', 1.6);
-        queueLabel3D(labelQueue, proj, { x: obsNormal.x * (earthR + earthR * 1.15), y: 0, z: obsNormal.z * (earthR + earthR * 1.15) }, 'Z', {
-          bg: isDark ? 'rgba(6, 78, 59, 0.90)' : 'rgba(209, 250, 229, 0.96)',
-          border: '#10b981',
-          color: isDark ? '#6ee7b7' : '#065f46',
-          fontSize: 9,
-          padX: 3.5,
-          padY: 1
+        queueCleanLabel3D(labelQueue, proj, { x: obsNormal.x * (earthR + earthR * 1.15), y: 0, z: obsNormal.z * (earthR + earthR * 1.15) }, 'Z', {
+          isDark,
+          tier: 'primary',
+          fontSize: 9.5,
+          priority: 1
         });
       }
     }
@@ -1631,10 +1661,10 @@ export function drawMoonExpandedPanel(ctx, rect, solved, isDark, isHorizonMode =
         const sunY = Math.max(y + 54, discCy - ringR * 0.72);
         if (psi < 180) {
           ctx.textAlign = 'right';
-          ctx.fillText('← ☉ แสงอาทิตย์', x + w - 16, sunY);
+          ctx.fillText('← แสงอาทิตย์', x + w - 16, sunY);
         } else {
           ctx.textAlign = 'left';
-          ctx.fillText('☉ แสงอาทิตย์ →', x + 16, sunY);
+          ctx.fillText('แสงอาทิตย์ →', x + 16, sunY);
         }
       }
     } else {
@@ -2104,11 +2134,11 @@ function renderOrbitScene(ctx, width, height, state, solved, camera, layoutOpts,
     80
   );
   if (!isNarrowCanvas) {
-    queueLabel3D(labelQueue, proj, { x: 0, y: 0, z: orbitR * 1.28 }, 'ระนาบสุริยวิถี (วงโคจรโลก)', {
-      bg: isDark ? 'rgba(12, 74, 110, 0.80)' : 'rgba(224, 242, 254, 0.94)',
-      border: isDark ? 'rgba(56, 189, 248, 0.45)' : 'rgba(2, 132, 199, 0.38)',
-      color: isDark ? '#bae6fd' : '#0c4a6e',
-      fontSize: 9.2
+    queueCleanLabel3D(labelQueue, proj, { x: 0, y: 0, z: orbitR * 1.28 }, 'ระนาบสุริยวิถี', {
+      isDark,
+      tier: 'secondary',
+      fontSize: 9.5,
+      priority: 2
     });
   }
 
@@ -2144,65 +2174,69 @@ function renderOrbitScene(ctx, width, height, state, solved, camera, layoutOpts,
     drawPolyline3D(ctx, proj, upperPts, isDark ? '#c4b5fd' : '#6d28d9', 2.4);
     drawPolyline3D(ctx, proj, lowerPts, isDark ? 'rgba(196, 181, 253, 0.62)' : 'rgba(109, 40, 217, 0.52)', 1.8, { dash: [6, 5] });
 
-    // Line of Nodes
+    // Line of Nodes + small anchor dots & frameless radial outward labels
     const nodeA = { x: uNode.x * orbitR * 1.18, y: 0, z: uNode.z * orbitR * 1.18 };
     const nodeB = { x: -uNode.x * orbitR * 1.18, y: 0, z: -uNode.z * orbitR * 1.18 };
-    drawLine3D(ctx, proj, nodeA, nodeB, isDark ? 'rgba(232, 121, 249, 0.78)' : 'rgba(162, 28, 175, 0.68)', 1.6, [6, 4]);
+    drawLine3D(ctx, proj, nodeA, nodeB, isDark ? 'rgba(232, 121, 249, 0.68)' : 'rgba(162, 28, 175, 0.58)', 1.4, [6, 4]);
 
-    queueLabel3D(labelQueue, proj, { x: uNode.x * orbitR * 1.24, y: 0, z: uNode.z * orbitR * 1.24 }, 'Ω โหนดขึ้น', {
-      bg: isDark ? 'rgba(88, 28, 135, 0.90)' : 'rgba(243, 232, 255, 0.96)',
-      border: isDark ? 'rgba(216, 180, 254, 0.65)' : 'rgba(147, 51, 234, 0.48)',
-      color: isDark ? '#f3e8ff' : '#581c87',
-      fontSize: 10
+    const ascPt = computeOrbitPoint3D(solved.nodeAngleDeg, solved.nodeAngleDeg, visualTiltRad, orbitR, orbOpts);
+    const descPt = computeOrbitPoint3D(solved.nodeAngleDeg + 180, solved.nodeAngleDeg, visualTiltRad, orbitR, orbOpts);
+    const nodeDotFill = isDark ? '#a78bfa' : '#7c3aed';
+    const nodeDotStroke = isDark ? '#060b19d9' : '#f8fafcd9';
+    drawAnchorDot(ctx, proj, ascPt, nodeDotFill, 2.8, nodeDotStroke);
+    drawAnchorDot(ctx, proj, descPt, nodeDotFill, 2.8, nodeDotStroke);
+
+    queueRadialCleanLabel(labelQueue, proj, ascPt, { x: 0, y: 0, z: 0 }, 'โหนดขึ้น', {
+      isDark,
+      tier: 'secondary',
+      fontSize: 9.8,
+      radialOffsetPx: 13,
+      priority: 2
     });
-    queueLabel3D(labelQueue, proj, { x: -uNode.x * orbitR * 1.24, y: 0, z: -uNode.z * orbitR * 1.24 }, '☋ โหนดลง', {
-      bg: isDark ? 'rgba(88, 28, 135, 0.86)' : 'rgba(243, 232, 255, 0.94)',
-      border: isDark ? 'rgba(216, 180, 254, 0.52)' : 'rgba(147, 51, 234, 0.42)',
-      color: isDark ? '#e9d5ff' : '#6b21a8',
-      fontSize: 9.5
+    queueRadialCleanLabel(labelQueue, proj, descPt, { x: 0, y: 0, z: 0 }, 'โหนดลง', {
+      isDark,
+      tier: 'secondary',
+      fontSize: 9.8,
+      radialOffsetPx: 13,
+      priority: 2
     });
+
+    // Perigee & Apogee apsides markers (gated on nodePlane so portrait mobile starts clean!)
+    if (visE > 0.01) {
+      const pPt = computeOrbitPoint3D(solved.perigeeAngleDeg, solved.nodeAngleDeg, visualTiltRad, orbitR, orbOpts);
+      const aPt = computeOrbitPoint3D(solved.perigeeAngleDeg + 180, solved.nodeAngleDeg, visualTiltRad, orbitR, orbOpts);
+      drawLine3D(ctx, proj, pPt, aPt, isDark ? 'rgba(251, 191, 36, 0.28)' : 'rgba(217, 119, 6, 0.26)', 1.1, [3, 5]);
+      const apDotStroke = isDark ? '#060b19d9' : '#f8fafcd9';
+      drawAnchorDot(ctx, proj, pPt, isDark ? '#e2e8f0' : '#475569', 2.8, apDotStroke);
+      drawAnchorDot(ctx, proj, aPt, isDark ? '#94a3b8' : '#64748b', 2.8, apDotStroke);
+      queueRadialCleanLabel(labelQueue, proj, pPt, { x: 0, y: 0, z: 0 }, 'ใกล้สุด', {
+        isDark,
+        tier: 'secondary',
+        fontSize: 9.8,
+        radialOffsetPx: 13,
+        priority: 2
+      });
+      queueRadialCleanLabel(labelQueue, proj, aPt, { x: 0, y: 0, z: 0 }, 'ไกลสุด', {
+        isDark,
+        tier: 'secondary',
+        fontSize: 9.8,
+        radialOffsetPx: 13,
+        priority: 2
+      });
+    }
   } else {
     const ringPts = sampleHalfOrbit(0, 360, 72);
-    drawPolyline3D(ctx, proj, ringPts, isDark ? 'rgba(148, 163, 184, 0.45)' : 'rgba(51, 65, 85, 0.38)', 1.3, { closed: true, dash: [4, 4] });
-  }
-
-  // Perigee (P) & Apogee (A) apsides markers when elliptical
-  if (visE > 0.01) {
-    const pPt = computeOrbitPoint3D(solved.perigeeAngleDeg, solved.nodeAngleDeg, visualTiltRad, orbitR, orbOpts);
-    const aPt = computeOrbitPoint3D(solved.perigeeAngleDeg + 180, solved.nodeAngleDeg, visualTiltRad, orbitR, orbOpts);
-    drawLine3D(ctx, proj, pPt, aPt, isDark ? 'rgba(251, 191, 36, 0.28)' : 'rgba(217, 119, 6, 0.28)', 1.1, [3, 5]);
-    const pScr = proj.project(pPt.x, pPt.y, pPt.z);
-    const aScr = proj.project(aPt.x, aPt.y, aPt.z);
-    ctx.save();
-    ctx.fillStyle = '#fbbf24';
-    ctx.beginPath(); ctx.arc(pScr.sx, pScr.sy, 3.8, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#94a3b8';
-    ctx.beginPath(); ctx.arc(aScr.sx, aScr.sy, 3.8, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-    queueLabel3D(labelQueue, proj, pPt, 'P (ใกล้สุด)', {
-      bg: isDark ? 'rgba(120, 53, 15, 0.86)' : 'rgba(254, 243, 199, 0.96)',
-      border: '#f59e0b',
-      color: isDark ? '#fef3c7' : '#78350f',
-      fontSize: 9,
-      offsetY: -14
-    });
-    queueLabel3D(labelQueue, proj, aPt, 'A (ไกลสุด)', {
-      bg: isDark ? 'rgba(30, 41, 59, 0.86)' : 'rgba(241, 245, 249, 0.95)',
-      border: isDark ? 'rgba(148, 163, 184, 0.5)' : 'rgba(71, 85, 105, 0.4)',
-      color: isDark ? '#e2e8f0' : '#334155',
-      fontSize: 9,
-      offsetY: 14
-    });
+    drawPolyline3D(ctx, proj, ringPts, isDark ? 'rgba(148, 163, 184, 0.50)' : 'rgba(51, 65, 85, 0.42)', 1.45, { closed: true });
   }
 
   // 3. Sidereal vs Synodic reference overlay
   if (state.showSiderealCompare) {
     drawLine3D(ctx, proj, { x: -orbitR * 1.24, y: 0, z: 0 }, { x: orbitR * 1.32, y: 0, z: 0 }, isDark ? 'rgba(148, 163, 184, 0.45)' : 'rgba(71, 85, 105, 0.4)', 1.2, [3, 4]);
-    queueLabel3D(labelQueue, proj, { x: orbitR * 1.26, y: -earthR * 2.1, z: 0 }, '★ ดาวฤกษ์อ้างอิง', {
-      bg: isDark ? 'rgba(30, 41, 59, 0.90)' : 'rgba(241, 245, 249, 0.96)',
-      border: isDark ? 'rgba(148, 163, 184, 0.48)' : 'rgba(71, 85, 105, 0.34)',
-      color: isDark ? '#e2e8f0' : '#1e293b',
-      fontSize: 10
+    queueCleanLabel3D(labelQueue, proj, { x: orbitR * 1.26, y: -earthR * 2.1, z: 0 }, 'ดาวฤกษ์อ้างอิง', {
+      isDark,
+      tier: 'secondary',
+      fontSize: 9.8,
+      priority: 2
     });
 
     const lagArcPts = [];
@@ -2212,15 +2246,15 @@ function renderOrbitScene(ctx, width, height, state, solved, camera, layoutOpts,
     }
     drawPolyline3D(ctx, proj, lagArcPts, '#fbbf24', 2.4, { dash: [5, 3] });
     const midLag = d2r(solved.sidereal.lagAngleDeg / 2);
-    queueLabel3D(
+    queueCleanLabel3D(
       labelQueue, proj,
       { x: Math.cos(midLag) * orbitR * 0.86, y: 0, z: -Math.sin(midLag) * orbitR * 0.86 },
       `Psyn − Psid = ${solved.sidereal.lagDays.toFixed(2)} วัน (${solved.sidereal.lagAngleDeg.toFixed(1)}°)`,
       {
-        bg: isDark ? 'rgba(120, 53, 15, 0.90)' : 'rgba(254, 243, 199, 0.96)',
-        border: '#f59e0b',
-        color: isDark ? '#fef3c7' : '#78350f',
-        fontSize: 10
+        isDark,
+        tier: 'secondary',
+        fontSize: 9.8,
+        priority: 2
       }
     );
   }
@@ -2248,15 +2282,18 @@ function renderOrbitScene(ctx, width, height, state, solved, camera, layoutOpts,
     }
 
     const midPsi = eclipticAzRad / 2;
-    queueLabel3D(
+    queueRadialCleanLabel(
       labelQueue, proj,
-      { x: Math.cos(midPsi) * (arcR + 20), y: 2, z: -Math.sin(midPsi) * (arcR + 20) },
-      `ψ = ${solved.elongationDeg.toFixed(0)}°  (k = ${(solved.phase.illumination * 100).toFixed(0)}%)`,
+      { x: Math.cos(midPsi) * arcR, y: 0, z: -Math.sin(midPsi) * arcR },
+      { x: 0, y: 0, z: 0 },
+      `${solved.elongationDeg.toFixed(0)}°`,
       {
-        bg: isDark ? 'rgba(12, 74, 110, 0.90)' : 'rgba(224, 242, 254, 0.96)',
-        border: isDark ? 'rgba(125, 211, 252, 0.68)' : 'rgba(2, 132, 199, 0.5)',
-        color: isDark ? '#e0f2fe' : '#0c4a6e',
-        fontSize: 10.5
+        isDark,
+        tier: 'secondary',
+        fontSize: 10.5,
+        weight: '600',
+        radialOffsetPx: 12,
+        priority: 1
       }
     );
   }
@@ -2303,40 +2340,44 @@ function renderOrbitScene(ctx, width, height, state, solved, camera, layoutOpts,
 
     labelQueue.push({
       sx: earthScreen.sx,
-      sy: earthScreen.sy + Math.max(26, earthScreen.r + 20),
-      text: 'โลก (1 D⊕)',
+      sy: earthScreen.sy + Math.max(24, earthScreen.r + 18),
+      text: 'โลก',
       opts: {
-        bg: isDark ? 'rgba(6, 78, 59, 0.90)' : 'rgba(209, 250, 229, 0.96)',
-        border: '#10b981',
-        color: isDark ? '#d1fae5' : '#065f46',
-        fontSize: 9.5
+        isDark,
+        tier: 'primary',
+        fontSize: 10,
+        priority: 1
       }
     });
     labelQueue.push({
       sx: moonScreen.sx,
-      sy: moonScreen.sy - Math.max(24, moonScreen.r + 18),
-      text: 'ดวงจันทร์ (0.27 D⊕)',
+      sy: moonScreen.sy - Math.max(22, moonScreen.r + 16),
+      text: 'ดวงจันทร์',
       opts: {
-        bg: isDark ? 'rgba(12, 74, 110, 0.90)' : 'rgba(224, 242, 254, 0.96)',
-        border: '#38bdf8',
-        color: isDark ? '#e0f2fe' : '#0c4a6e',
-        fontSize: 9.5
+        isDark,
+        tier: 'primary',
+        fontSize: 10,
+        priority: 1
       }
     });
     drawTrueScaleRuler(ctx, stageRect, proj, orbitR, isDark, layoutOpts);
   }
 
-  // 7. Dedicated Final Label Pass with Collision Avoidance & Viewport Clamping
-  const avoidCircles = earthScreen
-    ? [{ x: earthScreen.sx, y: earthScreen.sy, r: earthScreen.r + 6 }]
-    : [];
+  // 7. Dedicated Final Label Pass with Clean Halo Text & Collision Guard
+  const avoidCircles = [];
+  if (earthScreen) avoidCircles.push({ x: earthScreen.sx, y: earthScreen.sy, r: earthScreen.r + 6 });
+  if (moonScreen) avoidCircles.push({ x: moonScreen.sx, y: moonScreen.sy, r: moonScreen.r + 6 });
   const measuredLabels = labelQueue.map((lbl) => ({
     ...lbl,
-    ...measureMathPill(ctx, lbl.text, lbl.opts)
+    ...measureCleanLabel(ctx, lbl.text, lbl.opts)
   }));
-  const placedLabels = resolveLabelCollisions(measuredLabels, labelBounds, 4, avoidCircles);
+  const placedLabels = labelCollisionGuard(measuredLabels, labelBounds, {
+    minGap: 4,
+    avoidCircles,
+    dropSecondaryOnOverlap: width <= 640
+  });
   for (const lbl of placedLabels) {
-    drawClampedMathPill(ctx, lbl.text, lbl.sx, lbl.sy, labelBounds, lbl.opts);
+    drawCleanLabel(ctx, lbl.text, lbl.sx, lbl.sy, labelBounds, { ...lbl.opts, isDark });
   }
 
   // 8. Moon Phase Inset or Classroom 50:50 Expanded Panel
@@ -2471,12 +2512,12 @@ function renderHorizonDome(ctx, width, height, state, solved, camera, layoutOpts
     labelQueue.push({
       sx: pS.sx,
       sy: pS.sy - 24,
-      text: `☉ Alt ${solved.sky.sun.altDeg.toFixed(0)}°`,
+      text: `ดวงอาทิตย์ Alt ${solved.sky.sun.altDeg.toFixed(0)}°`,
       opts: {
-        bg: isDark ? 'rgba(120, 53, 15, 0.86)' : 'rgba(254, 243, 199, 0.96)',
-        border: '#f59e0b',
-        color: isDark ? '#fef3c7' : '#78350f',
-        fontSize: 9.2
+        isDark,
+        tier: 'secondary',
+        fontSize: 9.5,
+        priority: 2
       }
     });
   };
@@ -2500,15 +2541,15 @@ function renderHorizonDome(ctx, width, height, state, solved, camera, layoutOpts
     ctx.restore();
     labelQueue.push({
       sx: pM.sx,
-      sy: pM.sy + (dimmed ? 24 : -28),
+      sy: pM.sy + (dimmed ? 24 : -26),
       text: dimmed
-        ? `☾ ใต้ขอบฟ้า (Alt ${solved.sky.moon.altDeg.toFixed(0)}°)`
-        : `☾ ${solved.phase.shortTh} | Alt ${solved.sky.moon.altDeg.toFixed(0)}° Az ${solved.sky.moon.azDeg.toFixed(0)}°`,
+        ? `ใต้ขอบฟ้า (Alt ${solved.sky.moon.altDeg.toFixed(0)}°)`
+        : `${solved.phase.shortTh} • Alt ${solved.sky.moon.altDeg.toFixed(0)}°`,
       opts: {
-        bg: isDark ? 'rgba(12, 74, 110, 0.88)' : 'rgba(224, 242, 254, 0.96)',
-        border: '#38bdf8',
-        color: isDark ? '#e0f2fe' : '#0c4a6e',
-        fontSize: dimmed ? 9.0 : 9.8
+        isDark,
+        tier: 'primary',
+        fontSize: dimmed ? 9.5 : 10,
+        priority: 1
       }
     });
   };
@@ -2555,11 +2596,11 @@ function renderHorizonDome(ctx, width, height, state, solved, camera, layoutOpts
         { color: isDark ? 'rgba(56, 189, 248, 0.16)' : 'rgba(2, 132, 199, 0.14)', width: 1.0, dash: [4, 5] }
       );
       drawLine3D(ctx, proj, { x: 0, y: 0, z: 0 }, { x: 0, y: -domeR, z: 0 }, isDark ? 'rgba(148, 163, 184, 0.28)' : 'rgba(51, 65, 85, 0.22)', 1, [3, 4]);
-      queueLabel3D(labelQueue, proj, { x: 0, y: -domeR * 1.09, z: 0 }, 'Na (ใต้เท้า)', {
-        bg: isDark ? 'rgba(15, 23, 42, 0.84)' : 'rgba(255, 255, 255, 0.92)',
-        border: isDark ? 'rgba(148, 163, 184, 0.42)' : 'rgba(71, 85, 105, 0.34)',
-        color: isDark ? '#cbd5e1' : '#334155',
-        fontSize: 9.5
+      queueCleanLabel3D(labelQueue, proj, { x: 0, y: -domeR * 1.09, z: 0 }, 'Na (ใต้เท้า)', {
+        isDark,
+        tier: 'secondary',
+        fontSize: 9.5,
+        priority: 2
       });
     }
     if (sky.diurnalPaths) {
@@ -2645,11 +2686,11 @@ function renderHorizonDome(ctx, width, height, state, solved, camera, layoutOpts
       { color: isDark ? 'rgba(56, 189, 248, 0.34)' : 'rgba(2, 132, 199, 0.32)', width: 1.2, dash: [4, 4] }
     );
     drawLine3D(ctx, proj, { x: 0, y: 0, z: 0 }, { x: 0, y: domeR, z: 0 }, isDark ? 'rgba(148, 163, 184, 0.34)' : 'rgba(51, 65, 85, 0.28)', 1, [3, 4]);
-    queueLabel3D(labelQueue, proj, { x: 0, y: domeR * 1.07, z: 0 }, 'Z (เหนือศีรษะ)', {
-      bg: isDark ? 'rgba(15, 23, 42, 0.86)' : 'rgba(255, 255, 255, 0.94)',
-      border: isDark ? 'rgba(125, 211, 252, 0.4)' : 'rgba(2, 132, 199, 0.32)',
-      color: isDark ? '#bae6fd' : '#0369a1',
-      fontSize: 10
+    queueCleanLabel3D(labelQueue, proj, { x: 0, y: domeR * 1.07, z: 0 }, 'Z (เหนือศีรษะ)', {
+      isDark,
+      tier: 'primary',
+      fontSize: 10,
+      priority: 1
     });
   }
 
@@ -2691,10 +2732,10 @@ function renderHorizonDome(ctx, width, height, state, solved, camera, layoutOpts
       sy: pPole.sy - 14,
       text: `${isNorthLat ? 'NCP' : 'SCP'} (${Math.abs(solved.latitudeDeg).toFixed(0)}°)`,
       opts: {
-        bg: isDark ? 'rgba(12, 74, 110, 0.88)' : 'rgba(224, 242, 254, 0.96)',
-        border: isDark ? 'rgba(56, 189, 248, 0.65)' : 'rgba(2, 132, 199, 0.52)',
-        color: isDark ? '#e0f2fe' : '#0369a1',
-        fontSize: 9.2
+        isDark,
+        tier: 'secondary',
+        fontSize: 9.5,
+        priority: 2
       }
     });
   }
@@ -2706,13 +2747,12 @@ function renderHorizonDome(ctx, width, height, state, solved, camera, layoutOpts
     { label: 'S', pos: { x: 0, y: 0, z: domeR * 1.10 } },
     { label: 'W', pos: { x: -domeR * 1.10, y: 0, z: 0 } }
   ]) {
-    queueLabel3D(labelQueue, proj, d.pos, d.label, {
-      bg: isDark ? 'rgba(6, 78, 59, 0.88)' : 'rgba(209, 250, 229, 0.96)',
-      border: 'rgba(52, 211, 153, 0.65)',
-      color: isDark ? '#d1fae5' : '#065f46',
+    queueCleanLabel3D(labelQueue, proj, d.pos, d.label, {
+      isDark,
+      tier: 'primary',
       fontSize: 11,
-      padX: 6,
-      padY: 2.5
+      weight: '700',
+      priority: 1
     });
   }
 
@@ -2752,10 +2792,10 @@ function renderHorizonDome(ctx, width, height, state, solved, camera, layoutOpts
         sy: pp.sy + 14,
         text: pin.text,
         opts: {
-          bg: isDark ? 'rgba(12, 74, 110, 0.84)' : 'rgba(224, 242, 254, 0.94)',
-          border: isDark ? 'rgba(125, 211, 252, 0.45)' : 'rgba(2, 132, 199, 0.4)',
-          color: isDark ? '#bae6fd' : '#0c4a6e',
-          fontSize: 8.8
+          isDark,
+          tier: 'secondary',
+          fontSize: 9.2,
+          priority: 2
         }
       });
     }
@@ -2791,16 +2831,16 @@ function renderHorizonDome(ctx, width, height, state, solved, camera, layoutOpts
       }
       drawPolyline3D(ctx, proj, elong.greatCirclePts, isDark ? 'rgba(251, 191, 36, 0.52)' : 'rgba(217, 119, 6, 0.48)', 1.35, { dash: [4, 4] });
 
-      queueLabel3D(
+      queueCleanLabel3D(
         labelQueue,
         proj,
         elong.midSectorPt,
-        `ψ = ${solved.elongationDeg.toFixed(0)}° (สว่าง ${(solved.phase.illumination * 100).toFixed(0)}%)`,
+        `ψ = ${solved.elongationDeg.toFixed(0)}°`,
         {
-          bg: isDark ? 'rgba(120, 53, 15, 0.90)' : 'rgba(254, 243, 199, 0.96)',
-          border: '#f59e0b',
-          color: isDark ? '#fef3c7' : '#78350f',
-          fontSize: 9.2
+          isDark,
+          tier: 'primary',
+          fontSize: 10,
+          priority: 1
         }
       );
     } else {
@@ -2829,11 +2869,11 @@ function renderHorizonDome(ctx, width, height, state, solved, camera, layoutOpts
     }
     if (azPts.length >= 2) {
       drawPolyline3D(ctx, proj, azPts, isDark ? '#fbbf24' : '#d97706', 2.2);
-      queueLabel3D(labelQueue, proj, altAzTo3D(0, mAz / 2, domeR * 1.02), `Az ${mAz.toFixed(0)}°`, {
-        bg: isDark ? 'rgba(120, 53, 15, 0.88)' : 'rgba(254, 243, 199, 0.96)',
-        border: '#f59e0b',
-        color: isDark ? '#fef3c7' : '#78350f',
-        fontSize: 9.0
+      queueCleanLabel3D(labelQueue, proj, altAzTo3D(0, mAz / 2, domeR * 1.02), `Az ${mAz.toFixed(0)}°`, {
+        isDark,
+        tier: 'secondary',
+        fontSize: 9.5,
+        priority: 2
       });
     }
 
@@ -2844,11 +2884,11 @@ function renderHorizonDome(ctx, width, height, state, solved, camera, layoutOpts
     }
     if (altPts.length >= 2) {
       drawPolyline3D(ctx, proj, altPts, isDark ? '#38bdf8' : '#0284c7', 2.2);
-      queueLabel3D(labelQueue, proj, altAzTo3D(mAlt / 2, mAz, domeR * 1.02), `Alt ${mAlt.toFixed(0)}°`, {
-        bg: isDark ? 'rgba(12, 74, 110, 0.90)' : 'rgba(224, 242, 254, 0.96)',
-        border: '#38bdf8',
-        color: isDark ? '#e0f2fe' : '#0c4a6e',
-        fontSize: 9.0
+      queueCleanLabel3D(labelQueue, proj, altAzTo3D(mAlt / 2, mAz, domeR * 1.02), `Alt ${mAlt.toFixed(0)}°`, {
+        isDark,
+        tier: 'secondary',
+        fontSize: 9.5,
+        priority: 2
       });
     }
   }
@@ -2869,14 +2909,18 @@ function renderHorizonDome(ctx, width, height, state, solved, camera, layoutOpts
   if (solved.sky.sun.aboveHorizon) drawSunBody(false);
   if (solved.sky.moon.aboveHorizon) drawMoonBody(false);
 
-  // Dedicated clamped & collision-avoided label pass
+  // Dedicated clean halo label pass with collision guard
   const measuredDomeLabels = labelQueue.map((lbl) => ({
     ...lbl,
-    ...measureMathPill(ctx, lbl.text, lbl.opts)
+    ...measureCleanLabel(ctx, lbl.text, lbl.opts)
   }));
-  const placedDomeLabels = resolveLabelCollisions(measuredDomeLabels, labelBounds, 4, []);
+  const placedDomeLabels = labelCollisionGuard(measuredDomeLabels, labelBounds, {
+    minGap: 4,
+    avoidCircles: [],
+    dropSecondaryOnOverlap: width <= 640
+  });
   for (const lbl of placedDomeLabels) {
-    drawClampedMathPill(ctx, lbl.text, lbl.sx, lbl.sy, labelBounds, lbl.opts);
+    drawCleanLabel(ctx, lbl.text, lbl.sx, lbl.sy, labelBounds, { ...lbl.opts, isDark });
   }
 
   // Bottom-left compact status card strictly clamped inside stageRect (hidden on narrow mobile to clear Moon Pill)
