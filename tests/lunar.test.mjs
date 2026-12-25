@@ -391,9 +391,9 @@ test('index.html enforces astronomy category, hidden nightVisionBtn, and require
   }
 });
 
-test('sw.js sets CACHE_NAME lunar-phases-v13, precaches moon-texture.jpg, ignores search, and caches KaTeX 0.19.1', () => {
+test('sw.js sets CACHE_NAME lunar-phases-v14, precaches moon-texture.jpg, ignores search, and caches KaTeX 0.19.1', () => {
   const sw = readText('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'lunar-phases-v13'"));
+  assert.ok(sw.includes("CACHE_NAME = 'lunar-phases-v14'"));
   assert.ok(sw.includes("'./assets/moon-texture.jpg'"));
   assert.ok(sw.includes('{ ignoreSearch: true }'));
   assert.ok(sw.includes('katex@0.19.1'));
@@ -401,20 +401,24 @@ test('sw.js sets CACHE_NAME lunar-phases-v13, precaches moon-texture.jpg, ignore
   assert.ok(sw.includes('katex.min.js'));
 });
 
-test('v13: all relative ES module imports use ?v=13 and sw.js enforces no-cache fetches for code assets', () => {
+test('v14: all relative ES module imports use ?v=14 and sw.js enforces no-cache fetches for code assets', () => {
   const sw = readText('sw.js');
   assert.ok(sw.includes("cache: 'no-cache'"), 'sw.js must fetch code assets with cache: no-cache');
   const html = readText('index.html');
-  assert.ok(html.includes('./styles/main.css?v=13'));
-  assert.ok(html.includes('./js/app.js?v=13'));
+  assert.ok(html.includes('./styles/main.css?v=14'));
+  assert.ok(html.includes('./js/app.js?v=14'));
 
   const moduleFiles = ['js/app.js', 'js/canvas-renderer.js', 'js/projection3d.js', 'js/charts.js', 'js/missions.js'];
   for (const rel of moduleFiles) {
     const src = readText(rel);
-    const matches = [...src.matchAll(/from\s+['"](\.\/[^'"]+\.js(?:\?[^'"]*)?)['"]/g)];
+    const matches = [...src.matchAll(/from\s+['"](\.\.?\/[^'"]+\.js(?:\?[^'"]*)?)['"]/g)];
     assert.ok(matches.length > 0, `Expected relative imports in ${rel}`);
     for (const m of matches) {
-      assert.ok(m[1].endsWith('?v=13'), `Unversioned or stale import "${m[1]}" in ${rel}`);
+      if (m[1].includes('/share/')) {
+        assert.ok(m[1].endsWith('?v=9'), `Shared module import "${m[1]}" in ${rel} must use ?v=9`);
+      } else {
+        assert.ok(m[1].endsWith('?v=14'), `Unversioned or stale import "${m[1]}" in ${rel}`);
+      }
     }
   }
 });
@@ -573,8 +577,8 @@ test('v12: renderLunarStage at 360x800 uses Zero Pill-Badges, clean IPST labels,
   assert.equal(renSrc.includes('drawClampedMathPill'), false, 'canvas-renderer.js must not call drawClampedMathPill');
   const html = readText('index.html');
   assert.ok(html.includes('แนวโหนด 5.1° และจุดใกล้–ไกลโลก'));
-  assert.ok(html.includes('./styles/main.css?v=13'));
-  assert.ok(html.includes('./js/app.js?v=13'));
+  assert.ok(html.includes('./styles/main.css?v=14'));
+  assert.ok(html.includes('./js/app.js?v=14'));
 });
 
 test('v11: 440x956 portrait expanded panel keeps all 5 telemetry lines >= 14px inside bottom border & removes ย่อ (M)', () => {
@@ -595,7 +599,7 @@ test('v11: 440x956 portrait expanded panel keeps all 5 telemetry lines >= 14px i
   assert.ok(css.includes('calc(var(--lp-dock-bottom) + 106px)'));
 
   const html = readText('index.html');
-  assert.ok(html.includes('aurora-shell.css?v=8'));
+  assert.ok(html.includes('aurora-shell.css?v=9'));
   assert.ok(html.includes('aria-label="ตั้งค่า"'));
   assert.ok(html.includes('gg-sr-only">ตั้งค่า<'));
 
@@ -643,8 +647,8 @@ test('v10: narrow phone (375px) and short landscape default to Compact Moon Pill
 
 test('v10: Planisphere-clean 1-row top bar, slim 42px dock, landscape @media & Zero-Idle-GPU hold', () => {
   const html = readText('index.html');
-  assert.ok(html.includes('./styles/main.css?v=13'));
-  assert.ok(html.includes('./js/app.js?v=13'));
+  assert.ok(html.includes('./styles/main.css?v=14'));
+  assert.ok(html.includes('./js/app.js?v=14'));
   const unifiedMatch = html.match(/<div class="lp-unified-toolbar"[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/);
   assert.ok(unifiedMatch && unifiedMatch[0].includes('id="lpHudPill"'), '#lpHudPill must sit inside .lp-unified-toolbar');
   assert.ok(html.includes('id="lpResetBtn" aria-label="รีเซ็ต"'));
@@ -735,8 +739,8 @@ test('v9: skyLayers 6-switch toolbar, Full Sphere mode, below-horizon dimming, a
   }
   assert.ok(html.includes('class="lp-chart-formula"'));
   assert.ok(html.includes('กราฟดิถี • อุปราคา • น้ำขึ้น-ลง'));
-  assert.ok(html.includes('./styles/main.css?v=13'));
-  assert.ok(html.includes('./js/app.js?v=13'));
+  assert.ok(html.includes('./styles/main.css?v=14'));
+  assert.ok(html.includes('./js/app.js?v=14'));
 
   const renSrc = readText('js/canvas-renderer.js');
   assert.ok(renSrc.includes('computeObserverElongationArc3D'));
@@ -789,8 +793,8 @@ test('v8: CAMERA_PRESETS.horizon uses yawDeg -38 and pitchDeg 24 with SphericalA
   assert.ok(toastMatch && toastMatch[1].includes('top:') && !toastMatch[1].includes('bottom: 84px'));
 
   const html = readText('index.html');
-  assert.ok(html.includes('./styles/main.css?v=13'));
-  assert.ok(html.includes('./js/app.js?v=13'));
+  assert.ok(html.includes('./styles/main.css?v=14'));
+  assert.ok(html.includes('./js/app.js?v=14'));
 });
 
 test('v7: computeTidalEllipsoidAxes yields Prolate Spheroid at Spring/King and Triaxial at Neap', () => {
@@ -855,8 +859,8 @@ test('v7: Classroom split-screen (insetExpanded), trueScale UI, and Chart 2 foot
   const html = readText('index.html');
   assert.ok(html.includes('id="lpTrueScaleChip"'));
   assert.ok(html.includes('id="chkLayerTrueScale"'));
-  assert.ok(html.includes('./styles/main.css?v=13'));
-  assert.ok(html.includes('./js/app.js?v=13'));
+  assert.ok(html.includes('./styles/main.css?v=14'));
+  assert.ok(html.includes('./js/app.js?v=14'));
 
   const approxMeasure = (str, fs) => str.length * fs * 0.52;
   const wide = getNodeChartFooterLayout(480, approxMeasure);
@@ -925,7 +929,11 @@ test('v6: NASA Moon texture exists in assets/, is valid JPEG (15-150 KB), and is
 });
 
 test('v6: UI, CSS [hidden], math-render save/restore, and manual orbitShape guards hold', () => {
-  const mathSrc = readText('js/math-render.js');
+  const mathCoreCandidates = [
+    path.join(ROOT_DIR, 'share', 'math-core.js'),
+    path.join(ROOT_DIR, '..', '..', 'share', 'math-core.js')
+  ];
+  const mathSrc = fs.readFileSync(mathCoreCandidates.find((p) => fs.existsSync(p)), 'utf8');
   const fnMatch = mathSrc.match(/export function drawMathTokens[\s\S]*?\n\}/);
   assert.ok(fnMatch && fnMatch[0].includes('ctx.save()') && fnMatch[0].includes('ctx.restore()'), 'drawMathTokens must wrap ctx.save()/ctx.restore()');
 
@@ -937,8 +945,8 @@ test('v6: UI, CSS [hidden], math-render save/restore, and manual orbitShape guar
   assert.ok(html.includes('id="lpTimeModeBtn"'));
   assert.ok(html.includes('id="lpChecklistToggleBtn"'));
   assert.ok(html.includes('กราฟดิถี • อุปราคา • น้ำขึ้น-ลง'));
-  assert.ok(html.includes('./styles/main.css?v=13'));
-  assert.ok(html.includes('./js/app.js?v=13'));
+  assert.ok(html.includes('./styles/main.css?v=14'));
+  assert.ok(html.includes('./js/app.js?v=14'));
 
   assert.equal(getVisualEccentricity(null), 0);
   assert.equal(getVisualEccentricity('custom'), 0);

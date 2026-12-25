@@ -618,13 +618,16 @@ html[data-color-mode="dark"] .lp-checklist-card {
   max-width: 100%;
   padding: 0 0.44rem;
   border-radius: 9999px;
-  background: var(--lp-panel-bg);
+  background: rgba(255, 255, 255, 0.94);
   border: 1px solid var(--lp-panel-border);
-  backdrop-filter: blur(26px) saturate(180%);
-  -webkit-backdrop-filter: blur(26px) saturate(180%);
   box-shadow: 0 16px 36px -12px rgba(15, 23, 42, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   user-select: none;
   -webkit-user-select: none;
+}
+
+html.dark .lp-dock,
+html[data-color-mode="dark"] .lp-dock {
+  background: rgba(9, 17, 32, 0.90);
 }
 
 .lp-dock-btn {
@@ -1156,15 +1159,19 @@ html[data-color-mode="dark"] .lp-choice-btn {
   width: min(390px, calc(100vw - 24px));
   max-height: calc(100dvh - var(--gg-header-height) - 104px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0.95rem 1rem;
   border-radius: 1.25rem;
-  background: var(--lp-panel-bg);
+  background: rgba(255, 255, 255, 0.94);
   border: 1px solid var(--lp-panel-border);
-  backdrop-filter: blur(32px) saturate(180%);
-  -webkit-backdrop-filter: blur(32px) saturate(180%);
   box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.45);
   user-select: none;
   -webkit-user-select: none;
+}
+
+html.dark .lp-popover,
+html[data-color-mode="dark"] .lp-popover {
+  background: rgba(9, 17, 32, 0.90);
 }
 
 .lp-popover[hidden] {
@@ -1248,6 +1255,7 @@ dialog.guide-dialog {
   border: 1px solid var(--lp-panel-border);
   background: var(--lp-panel-bg);
   color: var(--lp-text);
+  overscroll-behavior: contain;
   backdrop-filter: blur(32px) saturate(180%);
   box-shadow: 0 28px 64px -16px rgba(0, 0, 0, 0.6);
 }
@@ -1276,6 +1284,7 @@ dialog.guide-dialog::backdrop {
   padding: 0.95rem 1.1rem;
   font-size: 0.85rem;
   line-height: 1.62;
+  overscroll-behavior: contain;
 }
 
 .guide-dialog-body ul {
@@ -1303,10 +1312,9 @@ dialog.guide-dialog::backdrop {
   border-radius: 9999px;
   font-size: 0.82rem;
   font-weight: 600;
-  background: rgba(15, 23, 42, 0.92);
+  background: rgba(9, 17, 32, 0.90);
   color: #f8fafc;
   border: 1px solid rgba(125, 211, 252, 0.42);
-  backdrop-filter: blur(18px);
   transition: opacity 200ms ease, transform 200ms ease;
 }
 
@@ -1478,6 +1486,38 @@ dialog.guide-dialog::backdrop {
 @media (max-height: 540px) and (min-width: 560px) {
   :root {
     --lp-dock-bottom: 8px;
+  }
+}
+
+/* Touch target floor (>= 34px) for mobile & coarse pointers */
+@media (max-width: 767px), (pointer: coarse) {
+  .lp-tip-close,
+  .lp-hud-btn,
+  .lp-popover-close,
+  .guide-close-btn {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+  }
+
+  .lp-mini-btn,
+  .lp-cam-btn,
+  .lp-chip {
+    min-height: 34px;
+    min-width: 34px;
+  }
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 

@@ -18,11 +18,13 @@
     rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css"
     integrity="sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG" crossorigin="anonymous">
-  <link rel="stylesheet" href="./share/aurora-shell.css?v=8">
-  <link rel="stylesheet" href="./styles/main.css?v=13">
+  <link rel="preload" as="image" href="./assets/moon-texture.jpg">
+  <link rel="stylesheet" href="./share/aurora-shell.css?v=9">
+  <link rel="stylesheet" href="./styles/main.css?v=14">
 </head>
 
 <body class="lp-immersive-tab">
+  <a href="#panelStage" class="gg-skip-link">ข้ามไปยังภาพจำลอง</a>
   <header class="app-header gg-topbar">
     <div class="gg-topbar-left">
       <button type="button" id="ggSidebarToggleBtn" class="gg-menu-pill" aria-expanded="true"
@@ -250,6 +252,7 @@
   <main class="lp-workspace">
     <!-- TAB 1: IMMERSIVE STAGE -->
     <section id="panelStage" class="lp-tab-panel lp-stage-panel" role="tabpanel" aria-labelledby="tabBtnStage">
+      <h1 class="gg-sr-only">ดิถีดวงจันทร์และอุปราคา</h1>
       <div class="lp-canvas-wrap">
         <canvas id="lpCanvas" aria-label="ภาพจำลองดิถีดวงจันทร์และอุปราคา 3 มิติ"></canvas>
       </div>
@@ -520,8 +523,8 @@
     integrity="sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE"
     crossorigin="anonymous"></script>
   <script type="module">
-    import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js';
-    import { initLunarPhasesApp } from './js/app.js?v=13';
+    import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js?v=9';
+    import { initLunarPhasesApp } from './js/app.js?v=14';
     initLunarPhasesApp({ initAuroraSidebar, toggleColorMode });
   </script>
 </body>

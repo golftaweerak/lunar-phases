@@ -18,12 +18,12 @@ import {
   computeMonthlyCurve,
   computeDailyTideCurve,
   getDefaultLayerVisibility
-} from './lunar-engine.js?v=13';
-import { CAMERA_PRESETS } from './projection3d.js?v=13';
-import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js?v=13';
-import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js?v=13';
-import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js?v=13';
-import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js?v=13';
+} from './lunar-engine.js?v=14';
+import { CAMERA_PRESETS } from './projection3d.js?v=14';
+import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js?v=14';
+import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js?v=14';
+import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js?v=14';
+import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js?v=14';
 
 const TIP_STORAGE_KEY = 'lp_tip_dismissed_v1';
 const SPEEDS = [0.5, 1, 2, 4];
@@ -214,17 +214,25 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     });
   }
 
-  function closeAllPopovers(exceptId = '') {
-    ['lpDetailsPopover', 'lpLayersPopover'].forEach((id) => {
-      if (id === exceptId) return;
-      const pop = document.getElementById(id);
-      if (pop) pop.hidden = true;
-    });
-    const map = { lpDetailsPopover: 'lpDetailsBtn', lpLayersPopover: 'lpLayersBtn' };
-    Object.entries(map).forEach(([pid, bid]) => {
+  const POPOVER_TRIGGER_MAP = {
+    lpDetailsPopover: 'lpDetailsBtn',
+    lpLayersPopover: 'lpLayersBtn'
+  };
+
+  function closeAllPopovers(exceptId = '', { restoreFocus = false } = {}) {
+    let focusTargetId = '';
+    Object.entries(POPOVER_TRIGGER_MAP).forEach(([pid, bid]) => {
       if (pid === exceptId) return;
+      const pop = document.getElementById(pid);
+      if (pop && !pop.hidden) {
+        pop.hidden = true;
+        if (restoreFocus && !focusTargetId) focusTargetId = bid;
+      }
       document.getElementById(bid)?.setAttribute('aria-expanded', 'false');
     });
+    if (focusTargetId) {
+      document.getElementById(focusTargetId)?.focus();
+    }
   }
 
   function wirePopoverToggle(btnId, popId) {
@@ -249,8 +257,12 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
       const targetId = btn.getAttribute('data-close-popover');
       const pop = targetId ? document.getElementById(targetId) : null;
       if (pop) pop.hidden = true;
-      if (targetId === 'lpDetailsPopover') document.getElementById('lpDetailsBtn')?.setAttribute('aria-expanded', 'false');
-      if (targetId === 'lpLayersPopover') document.getElementById('lpLayersBtn')?.setAttribute('aria-expanded', 'false');
+      const triggerId = targetId ? POPOVER_TRIGGER_MAP[targetId] : '';
+      if (triggerId) {
+        const triggerBtn = document.getElementById(triggerId);
+        triggerBtn?.setAttribute('aria-expanded', 'false');
+        triggerBtn?.focus();
+      }
     });
   });
 
@@ -872,6 +884,10 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
       width,
       height,
       dpr,
+      canvasOrigin: {
+        left: rect ? rect.left : 0,
+        top: rect ? rect.top : 0
+      },
       layoutOpts: { leftOffset, topSafe, bottomSafe, isDark, dpr, tipVisible }
     };
     return cachedMetrics;
@@ -902,10 +918,10 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     }
   }
 
-  function drawCurrent({ fromAnimation = false, nowTs = performance.now() } = {}) {
+  function drawCurrent({ fromAnimation = false, nowTs = performance.now(), canvasOnly = false } = {}) {
     const solved = solveLunarState(state);
 
-    if (!fromAnimation || nowTs - lastDomHudTs >= 80) {
+    if (!canvasOnly && (!fromAnimation || nowTs - lastDomHudTs >= 80)) {
       lastDomHudTs = nowTs;
       updateDomHud(solved);
     }
@@ -925,6 +941,22 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     }
     ctx.setTransform(m.dpr, 0, 0, m.dpr, 0, 0);
     renderLunarStage(ctx, m.width, m.height, state, solved, camera, m.layoutOpts);
+  }
+
+  let dragRafId = 0;
+  function cancelDragDraw() {
+    if (dragRafId) {
+      cancelAnimationFrame(dragRafId);
+      dragRafId = 0;
+    }
+  }
+  function scheduleCameraDraw() {
+    if (dragRafId || state.activeTab !== 'stage') return;
+    dragRafId = requestAnimationFrame(() => {
+      dragRafId = 0;
+      if (state.activeTab !== 'stage') return;
+      drawCurrent({ canvasOnly: true });
+    });
   }
 
   function drawCharts(solved = solveLunarState(state)) {
@@ -988,10 +1020,10 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
 
     canvas.addEventListener('pointermove', (e) => {
       if (!activePointers.has(e.pointerId)) {
-        // Hover cursor feedback over Inset expand/collapse button or card
-        const rect = canvas.getBoundingClientRect();
-        const lx = e.clientX - rect.left;
-        const ly = e.clientY - rect.top;
+        // Hover cursor feedback over Inset expand/collapse button or card (uses cached origin)
+        const m = getCachedLayoutMetrics();
+        const lx = e.clientX - m.canvasOrigin.left;
+        const ly = e.clientY - m.canvasOrigin.top;
         const hb = getLastInsetHitBoxes();
         const overBtn = hitInRect(lx, ly, hb.toggleBtn)
           || hitInRect(lx, ly, hb.collapseBtn)
@@ -1006,7 +1038,7 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
         const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
         if (lastPinchDist && lastPinchDist > 8) {
           camera.zoom = Math.max(0.58, Math.min(getMaxZoom(), camera.zoom * (dist / lastPinchDist)));
-          drawCurrent();
+          scheduleCameraDraw();
         }
         lastPinchDist = dist;
         return;
@@ -1031,7 +1063,7 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
           const nextCorner = `${isTop ? 't' : 'b'}${isLeft ? 'l' : 'r'}`;
           if (state.insetCorner !== nextCorner) {
             state.insetCorner = nextCorner;
-            drawCurrent();
+            scheduleCameraDraw();
           }
         }
         return;
@@ -1039,7 +1071,7 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
 
       camera.yawDeg = (camera.yawDeg + dx * 0.45) % 360;
       camera.pitchDeg = Math.max(-25, Math.min(89, camera.pitchDeg + dy * 0.35));
-      drawCurrent();
+      scheduleCameraDraw();
     });
 
     const endPtr = (e) => {
@@ -1102,7 +1134,7 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
       setInsetExpanded(!state.insetExpanded);
     } else if (e.key === 'Escape') {
       if (state.insetExpanded) setInsetExpanded(false);
-      closeAllPopovers();
+      closeAllPopovers('', { restoreFocus: true });
     }
   });
 
@@ -1116,10 +1148,14 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     : null;
   if (ro && canvas?.parentElement) ro.observe(canvas.parentElement);
   window.addEventListener('resize', handleLayoutChange);
-  document.getElementById('controlPanel')?.addEventListener('transitionend', handleLayoutChange);
+  document.getElementById('controlPanel')?.addEventListener('transitionend', (e) => {
+    if (e.target !== e.currentTarget || (e.propertyName !== 'transform' && e.propertyName !== 'padding-left')) return;
+    handleLayoutChange();
+  });
+  let sidebarLayoutTimer = 0;
   document.getElementById('ggSidebarToggleBtn')?.addEventListener('click', () => {
-    setTimeout(handleLayoutChange, 40);
-    setTimeout(handleLayoutChange, 300);
+    clearTimeout(sidebarLayoutTimer);
+    sidebarLayoutTimer = setTimeout(handleLayoutChange, 300);
   });
 
   // Zero-Idle-GPU On-Demand Animation Loop (runs ONLY when state.playing && stage && visible)
@@ -1132,6 +1168,7 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
       cancelAnimationFrame(animRafId);
       animRafId = 0;
     }
+    cancelDragDraw();
   }
 
   function startAnimationLoop() {

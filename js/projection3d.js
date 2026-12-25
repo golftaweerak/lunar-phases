@@ -5,7 +5,13 @@
  *   yaw rotates around Y axis, pitch rotates around X axis
  */
 
-import { tokenizeCanvasMath, measureMathTokens, drawMathTokens } from './math-render.js?v=13';
+import { tokenizeCanvasMath, measureMathTokens, drawMathTokens } from './math-render.js?v=14';
+import {
+  getCleanLabelColors as getBaseCleanLabelColors,
+  measureCleanLabel as measureBaseCleanLabel,
+  labelCollisionGuard as baseLabelCollisionGuard,
+  drawCleanLabel as drawBaseCleanLabel
+} from '../share/canvas-labels.js?v=9';
 
 export const CAMERA_PRESETS = {
   '3d': { id: '3d', label: 'มุม 3 มิติ', yawDeg: -26, pitchDeg: 28, zoom: 1.0 },
@@ -518,57 +524,19 @@ export function resolveLabelCollisions(labels, bounds = null, minGap = 4, avoidC
 }
 
 export function getCleanLabelColors(isDark = true) {
-  return isDark !== false
-    ? {
-        halo: '#060b19d9',
-        primary: '#e2e8f0',
-        secondary: 'rgba(148, 163, 184, 0.78)',
-        leader: 'rgba(148, 163, 184, 0.42)'
-      }
-    : {
-        halo: '#f8fafcd9',
-        primary: '#1e293b',
-        secondary: 'rgba(71, 85, 105, 0.82)',
-        leader: 'rgba(71, 85, 105, 0.40)'
-      };
+  return getBaseCleanLabelColors(isDark);
 }
 
 export function measureCleanLabel(ctx, text, opts = {}) {
-  const { fontSize = 11, padX = 3, padY = 2, tier = 'secondary' } = opts;
-  const weight = opts.weight || (tier === 'primary' ? '600' : '500');
-  const tokens = tokenizeCanvasMath(text);
-  const textW = measureMathTokens(ctx, tokens, fontSize, weight);
-  return {
-    w: textW + padX * 2,
-    // Reserve vertical headroom for Thai upper/lower vowels and tone marks
-    h: Math.ceil(fontSize * 1.55) + padY * 2
-  };
+  return measureBaseCleanLabel(ctx, text, {
+    ...opts,
+    measureTextWidth: (c, str, fontSize, weight, family) =>
+      measureMathTokens(c, tokenizeCanvasMath(str), fontSize, weight, family)
+  });
 }
 
-export function labelCollisionGuard(labels, bounds = null, { minGap = 4, avoidCircles = [], dropSecondaryOnOverlap = true } = {}) {
-  const resolved = resolveLabelCollisions(labels, bounds, minGap, avoidCircles);
-  const indexed = resolved.map((item, idx) => ({ item, idx }));
-  indexed.sort((a, b) => {
-    const pa = a.item.priority ?? a.item.opts?.priority ?? 1;
-    const pb = b.item.priority ?? b.item.opts?.priority ?? 1;
-    return pa !== pb ? pa - pb : a.idx - b.idx;
-  });
-
-  const accepted = [];
-  for (const { item } of indexed) {
-    const prio = item.priority ?? item.opts?.priority ?? 1;
-    if (dropSecondaryOnOverlap && prio > 1) {
-      const collides = accepted.some((acc) => {
-        const dx = Math.abs(item.sx - acc.sx);
-        const dy = Math.abs(item.sy - acc.sy);
-        return dx < (item.w + acc.w) / 2 + minGap - 0.25
-          && dy < (item.h + acc.h) / 2 + minGap - 0.25;
-      });
-      if (collides) continue;
-    }
-    accepted.push(item);
-  }
-  return accepted;
+export function labelCollisionGuard(labels, bounds = null, opts = {}) {
+  return baseLabelCollisionGuard(labels, bounds, opts);
 }
 
 /**
@@ -576,119 +544,27 @@ export function labelCollisionGuard(labels, bounds = null, { minGap = 4, avoidCi
  * Strictly zero roundRect/fillRect/strokeRect — uses a soft canvas-matching halo stroke.
  */
 export function drawCleanLabel(ctx, text, sx, sy, bounds = null, opts = {}) {
-  const {
-    isDark = true,
-    tier = 'secondary',
-    fontSize = 11,
-    align = 'center',
-    padX = 3,
-    padY = 2,
-    haloWidth = 3.2,
-    leaderFrom = null
-  } = opts;
-  const pal = getCleanLabelColors(isDark);
-  const fillColor = opts.color || pal[tier] || pal.secondary;
-  const haloColor = opts.haloColor || pal.halo;
-  const weight = opts.weight || (tier === 'primary' ? '600' : '500');
-
-  const tokens = tokenizeCanvasMath(text);
-  const { w, h } = measureCleanLabel(ctx, text, { fontSize, padX, padY, weight, tier });
-
-  let cx = sx;
-  let cy = sy;
-  if (bounds) {
-    const minLeft = bounds.minX ?? 10;
-    const maxRight = bounds.maxX ?? (bounds.width - 10);
-    const minX = align === 'left' ? minLeft : (align === 'right' ? minLeft + w : minLeft + w / 2);
-    const maxX = align === 'left' ? maxRight - w : (align === 'right' ? maxRight : maxRight - w / 2);
-    const minY = (bounds.minY ?? 10) + h / 2;
-    const maxY = (bounds.maxY ?? (bounds.height - 10)) - h / 2;
-    if (maxX >= minX) cx = Math.max(minX, Math.min(maxX, cx));
-    if (maxY >= minY) cy = Math.max(minY, Math.min(maxY, cy));
-  }
-
-  if (leaderFrom && Number.isFinite(leaderFrom.sx) && Number.isFinite(leaderFrom.sy)) {
-    const targetX = align === 'left' ? cx + w / 2 : (align === 'right' ? cx - w / 2 : cx);
-    const dx = targetX - leaderFrom.sx;
-    const dy = cy - leaderFrom.sy;
-    const dist = Math.hypot(dx, dy);
-    if (dist > 13) {
-      const stopDist = Math.max(0, dist - Math.min(dist * 0.45, Math.max(h * 0.55, 6)));
-      const endX = leaderFrom.sx + (dx / dist) * stopDist;
-      const endY = leaderFrom.sy + (dy / dist) * stopDist;
-      ctx.save();
-      ctx.strokeStyle = pal.leader;
-      ctx.lineWidth = 1;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(leaderFrom.sx, leaderFrom.sy);
-      ctx.lineTo(endX, endY);
-      ctx.stroke();
-      ctx.restore();
+  const isDark = opts.isDark !== false;
+  return drawBaseCleanLabel(ctx, text, sx, sy, bounds, {
+    ...opts,
+    palette: getBaseCleanLabelColors(isDark),
+    measureTextWidth: (c, str, fontSize, weight, family) =>
+      measureMathTokens(c, tokenizeCanvasMath(str), fontSize, weight, family),
+    drawText: (c, str, cx, cy, style) => {
+      drawMathTokens(
+        c,
+        tokenizeCanvasMath(str),
+        cx,
+        cy,
+        style.fillColor,
+        style.fontSize,
+        style.weight,
+        style.family,
+        style.align,
+        { color: style.haloColor, width: style.haloWidth }
+      );
     }
-  }
-
-  drawMathTokens(
-    ctx,
-    tokens,
-    cx,
-    cy,
-    fillColor,
-    fontSize,
-    weight,
-    'Sarabun, sans-serif',
-    align,
-    { color: haloColor, width: haloWidth }
-  );
-}
-
-export function drawClampedMathPill(ctx, text, sx, sy, bounds = null, opts = {}) {
-  const {
-    bg = 'rgba(15, 23, 42, 0.84)',
-    border = 'rgba(125, 211, 252, 0.42)',
-    color = '#f8fafc',
-    fontSize = 11,
-    padX = 7,
-    padY = 3.5,
-    weight = '600'
-  } = opts;
-
-  const tokens = tokenizeCanvasMath(text);
-  const textW = measureMathTokens(ctx, tokens, fontSize, weight);
-  const w = textW + padX * 2;
-  const h = fontSize + padY * 2;
-
-  let cx = sx;
-  let cy = sy;
-  if (bounds) {
-    const minX = (bounds.minX ?? 10) + w / 2;
-    const maxX = (bounds.maxX ?? (bounds.width - 10)) - w / 2;
-    const minY = (bounds.minY ?? 10) + h / 2;
-    const maxY = (bounds.maxY ?? (bounds.height - 10)) - h / 2;
-    if (maxX >= minX) cx = Math.max(minX, Math.min(maxX, cx));
-    if (maxY >= minY) cy = Math.max(minY, Math.min(maxY, cy));
-  }
-
-  const x = cx - w / 2;
-  const y = cy - h / 2;
-  const r = h / 2;
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
-  ctx.fillStyle = bg;
-  ctx.fill();
-  if (border) {
-    ctx.strokeStyle = border;
-    ctx.lineWidth = 1;
-    ctx.stroke();
-  }
-  drawMathTokens(ctx, tokens, cx, cy + 0.5, color, fontSize, weight);
-  ctx.restore();
-}
-
-export function drawMathPill(ctx, text, sx, sy, opts = {}) {
-  drawClampedMathPill(ctx, text, sx, sy, opts.clampBounds || null, opts);
+  });
 }
 
 export function drawLabel3D(ctx, proj, pos, text, opts = {}) {

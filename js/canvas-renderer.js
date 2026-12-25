@@ -32,7 +32,7 @@ import {
   computeTidalEllipsoidAxes,
   computeTrueScaleGeometry,
   REAL_ORBIT_E
-} from './lunar-engine.js?v=13';
+} from './lunar-engine.js?v=14';
 import {
   createProjector,
   drawLine3D,
@@ -46,8 +46,8 @@ import {
   measureCleanLabel,
   labelCollisionGuard,
   sampleCircle3D
-} from './projection3d.js?v=13';
-import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=13';
+} from './projection3d.js?v=14';
+import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=14';
 
 // Deterministic starfield (zero flicker)
 const STARS = (() => {

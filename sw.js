@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'lunar-phases-';
-const CACHE_NAME = 'lunar-phases-v13';
+const CACHE_NAME = 'lunar-phases-v14';
 const KATEX_CDN_PREFIX = 'https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/';
 const KATEX_PRECACHE = [
   `${KATEX_CDN_PREFIX}katex.min.css`,
@@ -22,11 +22,21 @@ const PRECACHE_URLS = [
   './assets/moon-texture.jpg',
   './share/aurora-shell.css',
   './share/aurora-sidebar.js',
-  './share/sims-catalog.js'
+  './share/sims-catalog.js',
+  './share/math-core.js',
+  './share/canvas-labels.js'
 ];
 
 function isCodeAsset(pathname) {
   return pathname.endsWith('/') || /\.(?:html|css|js|mjs|webmanifest)$/i.test(pathname);
+}
+
+function isCacheable(res) {
+  return Boolean(res && res.status === 200 && (res.type === 'basic' || res.type === 'cors'));
+}
+
+function matchCurrentCache(req, opts) {
+  return caches.open(CACHE_NAME).then((c) => c.match(req, opts));
 }
 
 self.addEventListener('install', (event) => {
@@ -36,14 +46,14 @@ self.addEventListener('install', (event) => {
         PRECACHE_URLS.map(async (u) => {
           const req = isCodeAsset(u) ? new Request(u, { cache: 'no-cache' }) : u;
           const res = await fetch(req);
-          if (!res.ok) throw new Error(`Failed to precache ${u}: ${res.status}`);
+          if (!isCacheable(res)) throw new Error(`Failed to precache ${u}: ${res ? res.status : 'no response'}`);
           await cache.put(u, res);
         })
       );
       await Promise.allSettled(
         KATEX_PRECACHE.map(async (url) => {
           const res = await fetch(url, { mode: 'cors' });
-          if (res.ok) await cache.put(url, res);
+          if (isCacheable(res)) await cache.put(url, res);
         })
       );
     })
@@ -72,12 +82,14 @@ self.addEventListener('fetch', (event) => {
   // Cache-first for KaTeX 0.19.1 CSS/JS/woff2 fonts for offline math rendering
   if (url.href.startsWith(KATEX_CDN_PREFIX)) {
     event.respondWith(
-      caches.match(req, { ignoreSearch: true }).then((cached) => {
+      matchCurrentCache(req, { ignoreSearch: true }).then((cached) => {
         if (cached) return cached;
         return fetch(req).then((res) => {
-          if (res.ok) {
+          if (isCacheable(res)) {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+            event.waitUntil(
+              caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {})
+            );
           }
           return res;
         });
@@ -92,24 +104,28 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req, { cache: 'no-cache' })
         .then((res) => {
-          if (res.ok) {
+          if (isCacheable(res)) {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(url.pathname, copy));
+            event.waitUntil(
+              caches.open(CACHE_NAME).then((cache) => cache.put(url.pathname, copy)).catch(() => {})
+            );
           }
           return res;
         })
-        .catch(() => caches.match(req, { ignoreSearch: true }))
+        .catch(() => matchCurrentCache(req, { ignoreSearch: true }))
     );
     return;
   }
 
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((cached) => {
+    matchCurrentCache(req, { ignoreSearch: true }).then((cached) => {
       if (cached) return cached;
       return fetch(req).then((res) => {
-        if (res.ok) {
+        if (isCacheable(res)) {
           const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          event.waitUntil(
+            caches.open(CACHE_NAME).then((cache) => cache.put(url.pathname, copy)).catch(() => {})
+          );
         }
         return res;
       });
