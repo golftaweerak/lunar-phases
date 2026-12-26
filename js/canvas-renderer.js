@@ -32,7 +32,7 @@ import {
   computeTidalEllipsoidAxes,
   computeTrueScaleGeometry,
   REAL_ORBIT_E
-} from './lunar-engine.js?v=14';
+} from './lunar-engine.js?v=23';
 import {
   createProjector,
   drawLine3D,
@@ -46,8 +46,22 @@ import {
   measureCleanLabel,
   labelCollisionGuard,
   sampleCircle3D
-} from './projection3d.js?v=14';
-import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=14';
+} from './projection3d.js?v=23';
+import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=23';
+import { getGeoData, bakePhysicalEarthTextures } from '../share/realworld/cartography-engine.js?v=10';
+import { renderLunarOrbit3D, renderLunarCloseUp3D } from '../share/realworld/astro-bodies-3d.js?v=10';
+
+let cachedEarthTex = null;
+function getEarthTexturesFor3D() {
+  if (cachedEarthTex) return cachedEarthTex;
+  if (!getGeoData().ready) return null;
+  try {
+    cachedEarthTex = bakePhysicalEarthTextures(1024, 512);
+    return cachedEarthTex;
+  } catch {
+    return null;
+  }
+}
 
 // Deterministic starfield (zero flicker)
 const STARS = (() => {
@@ -342,9 +356,30 @@ export function drawMoonDiscPhase(ctx, cx, cy, radius, elongationDeg, {
   rotationRad = 0,
   eclipse = null,
   showTexture = true,
-  isDark = true
+  isDark = true,
+  dpr = 1
 } = {}) {
   const psi = wrap360(elongationDeg);
+
+  // WebGL2 3D high-resolution Moon (using REAL NASA LROC WAC photo!) / Blood Moon / Solar Corona close-up
+  if (showTexture && radius >= 10) {
+    const texImg3D = ensureMoonTexture();
+    const cu = renderLunarCloseUp3D(ctx, cx, cy, radius, psi, {
+      rotationRad, eclipse, isDark, dpr, moonPhotoImg: texImg3D
+    });
+    if (cu.rendered) {
+      if (!(eclipse && eclipse.isSolar && eclipse.kind !== 'none')) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.strokeStyle = isDark ? 'rgba(186, 230, 253, 0.36)' : 'rgba(15, 23, 42, 0.32)';
+        ctx.lineWidth = Math.max(0.9, radius * 0.024);
+        ctx.stroke();
+        ctx.restore();
+      }
+      return;
+    }
+  }
 
   ctx.save();
   ctx.translate(cx, cy);
@@ -600,6 +635,10 @@ export function drawMoonDiscPhase(ctx, cx, cy, radius, elongationDeg, {
   ctx.stroke();
 
   ctx.restore();
+}
+
+function pitchDegSafe(v) {
+  return Number.isFinite(v) ? v : 28;
 }
 
 function queueCleanLabel3D(queue, proj, pos, text, opts = {}) {
@@ -1536,7 +1575,7 @@ export function drawMoonExpandedPanel(ctx, rect, solved, isDark, isHorizonMode =
   ctx.textBaseline = 'middle';
   ctx.font = `700 ${isTwoCol ? 12 : (w < 340 ? 13 : 16)}px Kanit, Sarabun, sans-serif`;
   ctx.fillStyle = isDark ? '#e0f2fe' : '#0f172a';
-  ctx.fillText(titleText, x + 14, y + lay.headerH / 2 + 1);
+  ctx.fillText(titleText, x + 14, y + lay.headerH / 2 + 1, Math.max(80, w - 76));
 
   const { x: btnX, y: btnY, w: btnW, h: btnH } = lay.btn;
   ctx.beginPath();
@@ -1579,7 +1618,8 @@ export function drawMoonExpandedPanel(ctx, rect, solved, isDark, isHorizonMode =
     rotationRad: rotRad,
     eclipse: solved.eclipse,
     showTexture: true,
-    isDark
+    isDark,
+    dpr: 2
   });
   ctx.restore();
 
@@ -1626,14 +1666,15 @@ export function drawMoonExpandedPanel(ctx, rect, solved, isDark, isHorizonMode =
   ctx.fillStyle = compCol;
   ctx.textBaseline = 'middle';
   const compGap = isTwoCol ? 6 : 8;
+  const drawMoonExpandedSolarPad = Math.max(8, Math.min(14, w * 0.03));
   if (!isHorizonMode) {
     ctx.textAlign = 'center';
     ctx.fillText('N', cx, discCy - ringR - compGap);
     ctx.fillText('S', cx, discCy + ringR + compGap);
-    ctx.textAlign = 'left';
-    ctx.fillText(isTwoCol || w < 340 ? 'W' : 'W (ต.ต.)', cx + ringR + compGap, discCy);
     ctx.textAlign = 'right';
-    ctx.fillText(isTwoCol || w < 340 ? 'E' : 'E (ต.อ.)', cx - ringR - compGap, discCy);
+    ctx.fillText(isTwoCol || w < 340 ? 'W' : 'W (ต.ต.)', x + w - drawMoonExpandedSolarPad, discCy);
+    ctx.textAlign = 'left';
+    ctx.fillText(isTwoCol || w < 340 ? 'E' : 'E (ต.อ.)', x + drawMoonExpandedSolarPad, discCy);
   } else {
     ctx.textAlign = 'center';
     ctx.fillText(isTwoCol ? 'Z' : 'Z (เหนือศีรษะ)', cx, discCy - ringR - compGap);
@@ -1814,7 +1855,8 @@ function drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, isHori
       rotationRad: rotRad,
       eclipse: solved.eclipse,
       showTexture: true,
-      isDark
+      isDark,
+      dpr: layoutOpts.dpr || 1
     });
     ctx.restore();
 
@@ -1870,7 +1912,8 @@ function drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, isHori
   ctx.fillText(
     solved.eclipse.isEclipse ? solved.eclipse.nameTh : 'ภาพดวงจันทร์ที่มองเห็น',
     x + 12,
-    y + 16
+    y + 16,
+    Math.max(80, boxW - 68)
   );
 
   drawCollapseGlyph(ctx, x + boxW - 50, y + 6, 20, isDark);
@@ -2071,15 +2114,18 @@ function renderOrbitScene(ctx, width, height, state, solved, camera, layoutOpts,
     : getVisualEccentricity(state.orbitShape || 'circle');
 
   const cx = stageRect.x + stageRect.w * (state.insetExpanded || width < 640 ? 0.50 : 0.47);
-  const cy = stageRect.y + stageRect.h * (isTrueScale ? 0.46 : 0.50);
+  const isDesktopFull = !isTrueScale && width >= 640 && !state.insetExpanded;
+  const cy = stageRect.y + stageRect.h * (isTrueScale ? 0.46 : (isDesktopFull ? 0.47 : 0.50));
 
-  // Shrink baseR ~8% when exaggerated ellipse is active so Apogee & label clear open sidebar
-  const baseR = Math.min(stageRect.w, stageRect.h) * (isTrueScale ? 0.36 : (visE > 0.1 ? 0.33 : 0.36));
+  // Enlarge Desktop/Tablet orbit ~24% for crisp balanced framing without clipping!
+  const baseR = isDesktopFull
+    ? Math.min(stageRect.w * (visE > 0.1 ? 0.39 : 0.42), stageRect.h * (visE > 0.1 ? 0.40 : 0.44))
+    : Math.min(stageRect.w, stageRect.h) * (isTrueScale ? 0.36 : (visE > 0.1 ? 0.33 : 0.36));
   const zoom = camera.zoom || 1;
   const orbitR = baseR * 1.02;
   const tsGeom = isTrueScale ? computeTrueScaleGeometry(orbitR) : null;
-  const earthR = isTrueScale ? tsGeom.earthR : Math.max(19, baseR * 0.23);
-  const moonR = isTrueScale ? tsGeom.moonR : Math.max(10, baseR * 0.12);
+  const earthR = isTrueScale ? tsGeom.earthR : Math.max(isDesktopFull ? 24 : 19, baseR * (isDesktopFull ? 0.245 : 0.23));
+  const moonR = isTrueScale ? tsGeom.moonR : Math.max(isDesktopFull ? 12 : 10, baseR * (isDesktopFull ? 0.128 : 0.12));
 
   const proj = createProjector({
     yawDeg: camera.yawDeg,
@@ -2260,8 +2306,37 @@ function renderOrbitScene(ctx, width, height, state, solved, camera, layoutOpts,
   }
 
   // 4. Incoming Sun rays & Tapered Shadow cones (drawn BEFORE spheres & labels!)
-  if (state.layers.sunShadow) {
+  //    In WebGL2 3D mode, shadow cones are depth-sorted inside WebGL2 — draw 2D sun direction arrows only!
+  const canTry3D = typeof document !== 'undefined' && typeof WebGLRenderingContext !== 'undefined';
+  if (state.layers.sunShadow && !canTry3D) {
     drawSunRaysAndShadows(ctx, proj, width, height, moonPos, earthR, moonR, orbitR, state, solved, camera.pitchDeg, labelQueue, isDark);
+  } else if (state.layers.sunShadow && canTry3D) {
+    const rayCol = isDark ? 'rgba(251, 191, 36, 0.44)' : 'rgba(217, 119, 6, 0.42)';
+    const rayStart = orbitR * 1.38;
+    const rayEnd = orbitR * 1.06;
+    for (const zOff of [-orbitR * 0.34, 0, orbitR * 0.34]) {
+      const a = { x: rayStart, y: 0, z: zOff };
+      const b = { x: rayEnd, y: 0, z: zOff };
+      drawLine3D(ctx, proj, a, b, rayCol, 1.35);
+      const pEnd = proj.project(b.x, b.y, b.z);
+      const pStart = proj.project(a.x, a.y, a.z);
+      const dx = pEnd.sx - pStart.sx;
+      const dy = pEnd.sy - pStart.sy;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len; const uy = dy / len;
+      ctx.save();
+      ctx.fillStyle = isDark ? 'rgba(253, 224, 71, 0.78)' : 'rgba(217, 119, 6, 0.76)';
+      ctx.beginPath();
+      ctx.moveTo(pEnd.sx, pEnd.sy);
+      ctx.lineTo(pEnd.sx - ux * 7 - uy * 4, pEnd.sy - uy * 7 + ux * 4);
+      ctx.lineTo(pEnd.sx - ux * 7 + uy * 4, pEnd.sy - uy * 7 - ux * 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    queueCleanLabel3D(labelQueue, proj, { x: rayStart + 16, y: 0, z: -orbitR * 0.24 }, 'แสงอาทิตย์', {
+      isDark, tier: 'secondary', fontSize: 10, priority: 1
+    });
   }
 
   // 5. Zero-Gap Elongation Angle Arc (sweeps 0 -> eclipticAzRad cleanly onto Moon's radial line)
@@ -2308,18 +2383,161 @@ function renderOrbitScene(ctx, width, height, state, solved, camera, layoutOpts,
   const pMoonDepth = proj.transform(moonPos.x, moonPos.y, moonPos.z).z;
   let earthScreen = null;
   let moonScreen = null;
-  const drawEarthWithTides = () => {
-    if (state.layers.tidalBulge && !isTrueScale) drawTidalEllipsoidBack(ctx, proj, earthR, solved, isDark);
-    const eScr = drawEarthAndObserver(ctx, proj, earthR, solved, state.layers.horizonDisc && !isTrueScale, camera.pitchDeg, isNorthView, labelQueue, isDark, isTrueScale, isNarrowCanvas, zoom);
-    if (state.layers.tidalBulge && !isTrueScale) drawTidalEllipsoidFront(ctx, proj, earthR, solved, isDark, isTrueScale);
-    return eScr;
-  };
-  if (pMoonDepth < pEarthDepth) {
-    moonScreen = drawMoonInOrbit(ctx, proj, moonPos, moonR, solved, state.layers.tidalFlag, isDark, isTrueScale);
-    earthScreen = drawEarthWithTides();
-  } else {
-    earthScreen = drawEarthWithTides();
-    moonScreen = drawMoonInOrbit(ctx, proj, moonPos, moonR, solved, state.layers.tidalFlag, isDark, isTrueScale);
+  let webglUsed = false;
+
+  if (canTry3D) {
+    const earthConeRes = computeEarthUmbraVisualLength(orbitR, earthR);
+    const moonDist3D = Math.hypot(moonPos.x, moonPos.z);
+    const moonConeRes = computeMoonShadowConeAtPhase(solved.distanceKm, solved.elongationDeg, moonDist3D, earthR);
+    const maxMoonUmbra = (moonPos.x > earthR && Math.abs(moonPos.z) < earthR * 1.15 && solved.eclipse.kind === 'solar-total')
+      ? Math.max(moonR * 1.2, moonPos.x - earthR * 0.88)
+      : Math.min(moonConeRes.umbraLen, orbitR * 1.1);
+    const tidalAxes3D = (state.layers.tidalBulge && !isTrueScale)
+      ? computeTidalEllipsoidAxes(solved.elongationDeg, solved.distanceKm, earthR)
+      : null;
+    const tideStr = solved.tides?.tideType === 'king' ? 1.0 : (solved.tides?.tideType === 'spring' ? 0.78 : 0.28);
+
+    // Draw WebGL2 3D Earth (Blue-Marble + solar eclipse shadow), Tidal Bulge, Shadow Cones & Cratered Moon
+    const res3D = renderLunarOrbit3D(ctx, { x: 0, y: 0, w: width, h: height }, {
+      yawDeg: camera.yawDeg,
+      pitchDeg: camera.pitchDeg,
+      focal: 1000,
+      zoom,
+      cx,
+      cy,
+      dpr: layoutOpts.dpr || 1,
+      isDark,
+      earthR,
+      moonR,
+      moonPos,
+      localTimeHours: solved.localTimeHours,
+      elongationDeg: solved.elongationDeg,
+      tidalLocked: solved.sidereal.tidalLocked,
+      eclipse: solved.eclipse,
+      earthTextures: getEarthTexturesFor3D(),
+      moonPhotoImg: ensureMoonTexture(),
+      showTidalBulge: Boolean(state.layers.tidalBulge && !isTrueScale),
+      tidalAxes: tidalAxes3D,
+      tideStrength: tideStr,
+      showShadowCones: Boolean(state.layers.sunShadow && !isTrueScale),
+      earthUmbraRAtOrbit: earthConeRes.umbraRadiusAtOrbit,
+      earthPenumbraRAtOrbit: earthConeRes.penumbraRadiusAtOrbit,
+      earthCone: { umbraLen: Math.min(earthConeRes.umbraLen, orbitR * 2.2), penLen: orbitR * 1.4, penEndR: earthR * 1.65 },
+      moonCone: { umbraLen: maxMoonUmbra, penLen: Math.min(moonConeRes.penumbraLen, orbitR * 1.1), penEndR: moonR * 1.75 }
+    });
+    if (res3D.rendered) {
+      webglUsed = true;
+      const pe = proj.project(0, 0, 0);
+      const pm = proj.project(moonPos.x, moonPos.y, moonPos.z);
+      earthScreen = { sx: pe.sx, sy: pe.sy, r: Math.max(isTrueScale ? 2.5 : 8, earthR * pe.k * zoom) };
+      moonScreen = { sx: pm.sx, sy: pm.sy, r: Math.max(isTrueScale ? 1.5 : 8, moonR * pm.k * zoom) };
+
+      // Overlay crisp 2D axis, equatorial clock labels, shadow cross-section rings, observer horizon disc & tidal locking flag pin!
+      if (state.layers.sunShadow && !isTrueScale) {
+        const ringCenter = { x: -orbitR, y: 0, z: 0 };
+        const ringNormal = { x: 1, y: 0, z: 0 };
+        const penPts = sampleCircle3D(ringCenter, earthConeRes.penumbraRadiusAtOrbit, ringNormal, 48);
+        drawPolyline3D(ctx, proj, penPts, isDark ? 'rgba(148, 163, 184, 0.36)' : 'rgba(71, 85, 105, 0.34)', 1.0, { closed: true, dash: [3, 4] });
+        const umbPts = sampleCircle3D(ringCenter, earthConeRes.umbraRadiusAtOrbit, ringNormal, 48);
+        drawPolyline3D(ctx, proj, umbPts, isDark ? 'rgba(248, 113, 113, 0.72)' : 'rgba(220, 38, 38, 0.65)', 1.4, { closed: true, dash: [4, 3] });
+        if (!moonConeRes.reachesEarthSurface && moonPos.x > earthR && Math.abs(moonPos.z) < orbitR * 0.35) {
+          const tipPt = { x: moonPos.x - maxMoonUmbra, y: moonPos.y, z: moonPos.z };
+          const earthPt = { x: earthR, y: moonPos.y, z: moonPos.z };
+          if (tipPt.x > earthPt.x) {
+            drawLine3D(ctx, proj, tipPt, earthPt, isDark ? 'rgba(251, 191, 36, 0.52)' : 'rgba(217, 119, 6, 0.48)', 1.25, [3, 3]);
+          }
+        }
+      }
+      if (pitchDegSafe(camera.pitchDeg) <= 72 && !isNorthView) {
+        drawLine3D(ctx, proj, { x: 0, y: -earthR * 1.55, z: 0 }, { x: 0, y: earthR * 1.85, z: 0 }, isDark ? 'rgba(125, 211, 252, 0.52)' : 'rgba(2, 132, 199, 0.52)', 1.35, [4, 3]);
+        if (!isNarrowCanvas || zoom >= 1.25) {
+          queueCleanLabel3D(labelQueue, proj, { x: 0, y: earthR * 2.15, z: 0 }, 'ขั้วเหนือสุริยวิถี', { isDark, tier: 'secondary', fontSize: 9.5, priority: 2 });
+        }
+      }
+      if (pitchDegSafe(camera.pitchDeg) >= 32 && (!isNarrowCanvas || zoom >= 1.35) && !isTrueScale) {
+        const clockR = earthR * 1.54;
+        for (const ck of [
+          { h: 12, label: '12:00' },
+          { h: 18, label: '18:00' },
+          { h: 0, label: '00:00' },
+          { h: 6, label: '06:00' }
+        ]) {
+          const theta = d2r((ck.h - 12) * 15);
+          queueCleanLabel3D(labelQueue, proj, { x: Math.cos(theta) * clockR, y: 0, z: -Math.sin(theta) * clockR }, ck.label, {
+            isDark,
+            tier: 'secondary',
+            fontSize: 9,
+            priority: 2
+          });
+        }
+      }
+      if (state.layers.horizonDisc && !isTrueScale) {
+        const obsAngle = d2r((solved.localTimeHours - 12) * 15);
+        const obsNormal = { x: Math.cos(obsAngle), y: 0, z: -Math.sin(obsAngle) };
+        const uEast = { x: -Math.sin(obsAngle), y: 0, z: -Math.cos(obsAngle) };
+        const uWest = { x: Math.sin(obsAngle), y: 0, z: Math.cos(obsAngle) };
+        const obsPos = { x: obsNormal.x * earthR, y: 0, z: obsNormal.z * earthR };
+        const obsDepth = proj.transform(obsPos.x, obsPos.y, obsPos.z).z;
+        if (obsDepth >= pEarthDepth - 2) {
+          drawDisc3D(ctx, proj, obsPos, earthR * 0.36, obsNormal, isDark ? 'rgba(16, 185, 129, 0.24)' : 'rgba(5, 150, 105, 0.20)', isDark ? 'rgba(52, 211, 153, 0.90)' : 'rgba(5, 150, 105, 0.85)', 1.4, 32);
+          const eastTip = { x: obsPos.x + uEast.x * earthR * 0.56, y: 0, z: obsPos.z + uEast.z * earthR * 0.56 };
+          const westTip = { x: obsPos.x + uWest.x * earthR * 0.56, y: 0, z: obsPos.z + uWest.z * earthR * 0.56 };
+          drawLine3D(ctx, proj, westTip, eastTip, isDark ? '#34d399' : '#059669', 1.6);
+          queueCleanLabel3D(labelQueue, proj, { x: obsPos.x + uEast.x * earthR * 0.72, y: 0, z: obsPos.z + uEast.z * earthR * 0.72 }, 'E', { isDark, tier: 'primary', fontSize: 9, priority: 1 });
+          queueCleanLabel3D(labelQueue, proj, { x: obsPos.x + uWest.x * earthR * 0.72, y: 0, z: obsPos.z + uWest.z * earthR * 0.72 }, 'W', { isDark, tier: 'primary', fontSize: 9, priority: 1 });
+          const pObs = proj.project(obsPos.x, obsPos.y, obsPos.z);
+          ctx.save();
+          ctx.beginPath(); ctx.arc(pObs.sx, pObs.sy, 3.6, 0, Math.PI * 2);
+          ctx.fillStyle = '#34d399'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.1; ctx.stroke();
+          ctx.restore();
+          const zenTip = { x: obsNormal.x * (earthR + earthR * 0.88), y: 0, z: obsNormal.z * (earthR + earthR * 0.88) };
+          drawLine3D(ctx, proj, obsPos, zenTip, isDark ? '#34d399' : '#059669', 1.5);
+          queueCleanLabel3D(labelQueue, proj, { x: obsNormal.x * (earthR + earthR * 1.10), y: 0, z: obsNormal.z * (earthR + earthR * 1.10) }, 'Z', { isDark, tier: 'primary', fontSize: 9.5, priority: 1 });
+        }
+      }
+      if (state.layers.tidalFlag && !isTrueScale) {
+        const fDir = computeTidalFlagVector(moonPos, { x: 0, y: 0, z: 0 }, solved.sidereal.tidalLocked);
+        const base = { x: moonPos.x + fDir.x * moonR, y: moonPos.y + fDir.y * moonR, z: moonPos.z + fDir.z * moonR };
+        const tip = { x: moonPos.x + fDir.x * (moonR + 20), y: moonPos.y + fDir.y * (moonR + 20), z: moonPos.z + fDir.z * (moonR + 20) };
+        const pB = proj.project(base.x, base.y, base.z);
+        const pT = proj.project(tip.x, tip.y, tip.z);
+        ctx.save();
+        ctx.strokeStyle = solved.sidereal.tidalLocked ? '#fbbf24' : '#f43f5e';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.moveTo(pB.sx, pB.sy); ctx.lineTo(pT.sx, pT.sy); ctx.stroke();
+        ctx.beginPath(); ctx.arc(pB.sx, pB.sy, 2.6, 0, Math.PI * 2);
+        ctx.fillStyle = ctx.strokeStyle; ctx.fill();
+        const dx = pT.sx - pB.sx; const dy = pT.sy - pB.sy; const len = Math.hypot(dx, dy) || 1;
+        const px = -dy / len; const py = dx / len;
+        ctx.beginPath(); ctx.moveTo(pT.sx, pT.sy);
+        ctx.lineTo(pT.sx + px * 10 - (dx / len) * 2, pT.sy + py * 10 - (dy / len) * 2);
+        ctx.lineTo(pT.sx - (dx / len) * 6, pT.sy - (dy / len) * 6);
+        ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      if (state.layers.tidalBulge && !isTrueScale) {
+        queueCleanLabel3D(labelQueue, proj, { x: 0, y: earthR * 1.48, z: 0 }, solved.tides?.tideTypeTh || 'กระเปาะน้ำขึ้น–ลง', { isDark, tier: 'secondary', fontSize: 9.5, priority: 2 });
+      }
+    }
+  }
+
+  if (!webglUsed) {
+    if (state.layers.sunShadow && canTry3D) {
+      drawSunRaysAndShadows(ctx, proj, width, height, moonPos, earthR, moonR, orbitR, state, solved, camera.pitchDeg, labelQueue, isDark);
+    }
+    const drawEarthWithTides = () => {
+      if (state.layers.tidalBulge && !isTrueScale) drawTidalEllipsoidBack(ctx, proj, earthR, solved, isDark);
+      const eScr = drawEarthAndObserver(ctx, proj, earthR, solved, state.layers.horizonDisc && !isTrueScale, camera.pitchDeg, isNorthView, labelQueue, isDark, isTrueScale, isNarrowCanvas, zoom);
+      if (state.layers.tidalBulge && !isTrueScale) drawTidalEllipsoidFront(ctx, proj, earthR, solved, isDark, isTrueScale);
+      return eScr;
+    };
+    if (pMoonDepth < pEarthDepth) {
+      moonScreen = drawMoonInOrbit(ctx, proj, moonPos, moonR, solved, state.layers.tidalFlag, isDark, isTrueScale);
+      earthScreen = drawEarthWithTides();
+    } else {
+      earthScreen = drawEarthWithTides();
+      moonScreen = drawMoonInOrbit(ctx, proj, moonPos, moonR, solved, state.layers.tidalFlag, isDark, isTrueScale);
+    }
   }
 
   // Target Locator Radar Rings & Scale Ruler for True 1:1 Scale mode
@@ -2376,6 +2594,9 @@ function renderOrbitScene(ctx, width, height, state, solved, camera, layoutOpts,
     avoidCircles,
     dropSecondaryOnOverlap: width <= 640
   });
+  if (typeof window !== 'undefined') {
+    window.__ggTelemetry = { pillRects: 0, droppedLabels: Math.max(0, measuredLabels.length - placedLabels.length) };
+  }
   for (const lbl of placedLabels) {
     drawCleanLabel(ctx, lbl.text, lbl.sx, lbl.sy, labelBounds, { ...lbl.opts, isDark });
   }

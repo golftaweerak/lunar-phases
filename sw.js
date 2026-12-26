@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'lunar-phases-';
-const CACHE_NAME = 'lunar-phases-v19';
+const CACHE_NAME = 'lunar-phases-v23';
 const KATEX_CDN_PREFIX = 'https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/';
 const KATEX_PRECACHE = [
   `${KATEX_CDN_PREFIX}katex.min.css`,
@@ -23,8 +23,17 @@ const PRECACHE_URLS = [
   './share/aurora-shell.css',
   './share/aurora-sidebar.js',
   './share/sims-catalog.js',
+  './share/tooltip.js',
   './share/math-core.js',
-  './share/canvas-labels.js'
+  './share/canvas-labels.js',
+  './share/vendor/three.module.min.js',
+  './share/vendor/three.core.min.js',
+  './share/vendor/d3-geo.min.js',
+  './share/vendor/topojson-client.min.js',
+  './share/geo/world-110m.topo.json',
+  './share/realworld/cartography-engine.js',
+  './share/realworld/diorama-core.js',
+  './share/realworld/astro-bodies-3d.js'
 ];
 
 function isCodeAsset(pathname) {

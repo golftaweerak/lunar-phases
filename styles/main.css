@@ -318,10 +318,10 @@ html.gg-embed-mode .lp-stage-panel {
   color: #fde68a;
 }
 
-html:not(.dark) .lp-eclipse-badge {
+:is(html:not(.dark):not([data-color-mode="dark"]), html[data-color-mode="light"]) .lp-eclipse-badge {
   background: rgba(254, 243, 199, 0.96);
   color: #92400e;
-  border-color: rgba(217, 119, 6, 0.45);
+  border-color: rgba(217, 119, 6, 0.50);
 }
 
 .lp-eclipse-badge.is-lunar {
@@ -330,10 +330,10 @@ html:not(.dark) .lp-eclipse-badge {
   color: #fed7aa;
 }
 
-html:not(.dark) .lp-eclipse-badge.is-lunar {
+:is(html:not(.dark):not([data-color-mode="dark"]), html[data-color-mode="light"]) .lp-eclipse-badge.is-lunar {
   background: rgba(255, 237, 213, 0.96);
   color: #9a3412;
-  border-color: rgba(234, 88, 12, 0.45);
+  border-color: rgba(234, 88, 12, 0.50);
 }
 
 .lp-hud-btn {
@@ -695,6 +695,14 @@ html[data-color-mode="dark"] .lp-dock-btn {
 }
 
 .lp-dock-btn svg[hidden] {
+  display: none !important;
+}
+
+#lpPlayBtn.is-playing #lpPlayIcon {
+  display: none !important;
+}
+
+#lpPlayBtn:not(.is-playing) #lpPauseIcon {
   display: none !important;
 }
 
@@ -1153,16 +1161,17 @@ html[data-color-mode="dark"] .lp-choice-btn {
 /* Popovers */
 .lp-popover {
   position: fixed;
-  top: calc(var(--gg-header-height) + 12px);
+  top: calc(var(--gg-header-height) + 60px);
   right: 14px;
-  z-index: 80;
-  width: min(390px, calc(100vw - 24px));
-  max-height: calc(100dvh - var(--gg-header-height) - 104px);
+  z-index: 95;
+  width: min(410px, calc(100vw - 24px));
+  max-height: calc(100dvh - var(--gg-header-height) - 130px);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 0.95rem 1rem;
   border-radius: 1.25rem;
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.96);
+  color: #0f172a;
   border: 1px solid var(--lp-panel-border);
   box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.45);
   user-select: none;
@@ -1171,7 +1180,10 @@ html[data-color-mode="dark"] .lp-choice-btn {
 
 html.dark .lp-popover,
 html[data-color-mode="dark"] .lp-popover {
-  background: rgba(9, 17, 32, 0.90);
+  background: rgba(10, 18, 36, 0.96);
+  color: #f1f5f9;
+  border-color: rgba(125, 211, 252, 0.34);
+  box-shadow: 0 28px 60px -12px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .lp-popover[hidden] {
@@ -1208,12 +1220,21 @@ html[data-color-mode="dark"] .lp-popover {
 
 .lp-formula-box {
   margin: 0.45rem 0 0.6rem;
-  padding: 0.52rem 0.72rem;
+  padding: 0.45rem 0.55rem;
   border-radius: 0.85rem;
   background: rgba(14, 165, 233, 0.10);
   border: 1px solid var(--lp-accent-border);
   text-align: center;
   overflow-x: auto;
+}
+
+.lp-formula-box .katex-display {
+  margin: 0.2em 0;
+  font-size: 0.82rem;
+}
+
+.lp-formula-box .katex {
+  font-size: 0.94em;
 }
 
 .lp-kpi-grid {
@@ -1474,8 +1495,40 @@ dialog.guide-dialog::backdrop {
   }
 }
 
-/* Extra-narrow Mobile (<= 540px): hide duplicate summary text so top pill fits cleanly centered */
+/* Extra-narrow Mobile (<= 540px): keep toolbar compact so (i) button & eclipse badge fit cleanly onscreen */
 @media (max-width: 540px) {
+  .lp-unified-toolbar {
+    padding: 0.14rem 0.20rem;
+    gap: 0.14rem;
+  }
+
+  .lp-cam-bar {
+    gap: 0.10rem;
+  }
+
+  .lp-cam-btn {
+    padding: 0 0.36rem;
+    font-size: 0.70rem;
+  }
+
+  #lpLayersBtn {
+    width: 34px;
+    min-width: 34px;
+    padding: 0;
+  }
+
+  #lpLayersBtn span {
+    display: none;
+  }
+
+  .lp-eclipse-badge {
+    max-width: 72px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0.12rem 0.32rem;
+    font-size: 0.64rem;
+  }
+
   #lpHudSummary,
   .lp-hud-sep {
     display: none !important;

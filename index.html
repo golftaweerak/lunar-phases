@@ -20,7 +20,7 @@
     integrity="sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG" crossorigin="anonymous">
   <link rel="preload" as="image" href="./assets/moon-texture.jpg">
   <link rel="stylesheet" href="./share/aurora-shell.css?v=10">
-  <link rel="stylesheet" href="./styles/main.css?v=14">
+  <link rel="stylesheet" href="./styles/main.css?v=23">
 </head>
 
 <body class="lp-immersive-tab">
@@ -28,7 +28,7 @@
   <header class="app-header gg-topbar">
     <div class="gg-topbar-left">
       <button type="button" id="ggSidebarToggleBtn" class="gg-menu-pill" aria-expanded="true"
-        aria-controls="controlPanel" aria-label="ตั้งค่า" title="ตั้งค่า">
+        aria-controls="controlPanel" aria-label="ตั้งค่า" data-tooltip="ตั้งค่า" data-tooltip-pos="bottom">
         <svg class="gg-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <line x1="4" y1="6" x2="20" y2="6"></line>
@@ -38,7 +38,7 @@
         <span class="lp-menu-label gg-sr-only">ตั้งค่า</span>
       </button>
 
-      <a href="./" class="gg-brand-title gg-brand-link">
+      <a href="./" class="gg-brand-title gg-brand-link" data-tooltip="กลับหน้ารวมห้องทดลอง" data-tooltip-pos="bottom">
         <svg class="gg-brand-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
           stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
@@ -88,7 +88,7 @@
       </button>
 
       <button type="button" id="ggColorModeBtn" class="gg-icon-btn" aria-label="สลับโหมดสว่างหรือมืด"
-        title="สลับโหมดสว่าง/มืด">
+        data-tooltip="สลับโหมดสว่าง/มืด" data-tooltip-pos="bottom">
         <svg class="gg-theme-icon-sun gg-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
           stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="4"></circle>
@@ -103,7 +103,7 @@
       </button>
 
       <button type="button" class="gg-icon-btn" id="openGuideBtn" aria-label="เปิดคู่มือและสูตรดาราศาสตร์"
-        title="คู่มือและสรุปสูตร">
+        data-tooltip="คู่มือและสรุปสูตร" data-tooltip-pos="bottom">
         <svg class="gg-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="10"></circle>
@@ -262,14 +262,14 @@
         <div class="lp-chip-bar-wrap">
           <div class="lp-unified-toolbar" role="toolbar" aria-label="สลับมุมกล้องและตัวเลือกการแสดงผล">
             <div class="lp-cam-bar" id="lpCamBar" role="group" aria-label="สลับมุมกล้อง">
-              <button type="button" class="lp-cam-btn is-active" data-cam-preset="3d" aria-pressed="true" title="มุมมองวงโคจร 3 มิติ (1)">3 มิติ</button>
-              <button type="button" class="lp-cam-btn" data-cam-preset="side" aria-pressed="false" title="มุมมองด้านข้าง 5.1° (2)">ด้านข้าง</button>
-              <button type="button" class="lp-cam-btn" data-cam-preset="north" aria-pressed="false" title="มุมมองจากขั้วเหนือ (3)">ขั้วเหนือ</button>
-              <button type="button" class="lp-cam-btn" data-cam-preset="horizon" aria-pressed="false" title="มุมมองท้องฟ้าผู้สังเกต (4)">ท้องฟ้า</button>
+              <button type="button" class="lp-cam-btn is-active" data-cam-preset="3d" aria-pressed="true" data-tooltip="มุมมองวงโคจร 3 มิติ" data-tooltip-kbd="1" data-tooltip-pos="bottom">3 มิติ</button>
+              <button type="button" class="lp-cam-btn" data-cam-preset="side" aria-pressed="false" data-tooltip="มุมมองด้านข้าง 5.1°" data-tooltip-kbd="2" data-tooltip-pos="bottom">ด้านข้าง</button>
+              <button type="button" class="lp-cam-btn" data-cam-preset="north" aria-pressed="false" data-tooltip="มุมมองจากขั้วเหนือ" data-tooltip-kbd="3" data-tooltip-pos="bottom">ขั้วเหนือ</button>
+              <button type="button" class="lp-cam-btn" data-cam-preset="horizon" aria-pressed="false" data-tooltip="มุมมองท้องฟ้าผู้สังเกต" data-tooltip-kbd="4" data-tooltip-pos="bottom">ท้องฟ้า</button>
             </div>
             <span class="lp-chip-sep" aria-hidden="true"></span>
             <button type="button" class="lp-chip" id="lpLayersBtn" aria-expanded="false"
-              aria-controls="lpLayersPopover" title="เปิด/ปิดการแสดงผล">
+              aria-controls="lpLayersPopover" data-tooltip="เปิด/ปิดการแสดงผล" data-tooltip-pos="bottom">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
                 stroke-linejoin="round" aria-hidden="true">
                 <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
@@ -300,7 +300,7 @@
               <span class="lp-hud-text" id="lpHudSummary">กำลังคำนวณ...</span>
               <span class="lp-eclipse-badge" id="lpEclipseBadge" hidden></span>
               <button type="button" class="lp-hud-btn" id="lpDetailsBtn" aria-expanded="false"
-                aria-controls="lpDetailsPopover" aria-label="ดูสมการและเวลาขึ้น-ตก" title="ดูสมการและเวลาขึ้น-ตก">
+                aria-controls="lpDetailsPopover" aria-label="ดูสมการและเวลาขึ้น-ตก" data-tooltip="ดูสมการและเวลาขึ้น-ตก" data-tooltip-pos="bottom">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
                   stroke-linejoin="round" aria-hidden="true">
                   <circle cx="12" cy="12" r="10"></circle>
@@ -337,7 +337,7 @@
       <div class="lp-dock-wrap">
         <div class="lp-dock" id="lpControlDock">
           <button type="button" class="lp-dock-btn is-primary" id="lpPlayBtn" aria-pressed="false"
-            aria-label="เล่นหรือหยุดแอนิเมชัน" title="เล่น/หยุดแอนิเมชัน (Space)">
+            aria-label="เล่นหรือหยุดแอนิเมชัน" data-tooltip="เล่นแอนิเมชัน" data-tooltip-kbd="Space">
             <svg id="lpPlayIcon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <polygon points="6 4 20 12 6 20 6 4"></polygon>
             </svg>
@@ -348,10 +348,10 @@
             <span id="lpPlayLabel" class="sr-only">เล่น</span>
           </button>
 
-          <button type="button" class="lp-dock-btn" id="lpSpeedBtn" title="เปลี่ยนความเร็วการโคจร">1×</button>
+          <button type="button" class="lp-dock-btn" id="lpSpeedBtn" data-tooltip="เปลี่ยนความเร็วการโคจร">1×</button>
 
           <button type="button" class="lp-dock-btn lp-timemode-btn" id="lpTimeModeBtn" aria-pressed="false"
-            title="สลับโหมดเวลา: โคจรรายเดือน หรือ หมุนโลก 24 ชม.">
+            data-tooltip="สลับโหมดเวลา: โคจรรายเดือน หรือ หมุนโลก 24 ชม.">
             <span id="lpTimeModeLabel">รายเดือน</span>
           </button>
 
@@ -362,7 +362,7 @@
           </div>
 
           <button type="button" class="lp-dock-btn" id="lpResetBtn" aria-label="รีเซ็ต"
-            title="รีเซ็ตมุมกล้องและค่าเริ่มต้น">
+            data-tooltip="รีเซ็ตมุมกล้องและค่าเริ่มต้น">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
               stroke-linejoin="round" aria-hidden="true">
               <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
@@ -519,12 +519,18 @@
 
   <div id="appToast" class="app-toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
+  <div id="appTooltip" class="app-tooltip" popover="hint" role="tooltip" data-placement="top">
+    <span id="appTooltipText" class="app-tooltip-text"></span>
+    <kbd id="appTooltipKbd" class="app-tooltip-kbd" hidden></kbd>
+  </div>
+
+  <script defer src="./share/tooltip.js?v=10"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"
     integrity="sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE"
     crossorigin="anonymous"></script>
   <script type="module">
     import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js?v=10';
-    import { initLunarPhasesApp } from './js/app.js?v=14';
+    import { initLunarPhasesApp } from './js/app.js?v=23';
     initLunarPhasesApp({ initAuroraSidebar, toggleColorMode });
   </script>
 </body>

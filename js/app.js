@@ -18,12 +18,14 @@ import {
   computeMonthlyCurve,
   computeDailyTideCurve,
   getDefaultLayerVisibility
-} from './lunar-engine.js?v=14';
-import { CAMERA_PRESETS } from './projection3d.js?v=14';
-import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js?v=14';
-import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js?v=14';
-import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js?v=14';
-import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js?v=14';
+} from './lunar-engine.js?v=23';
+import { CAMERA_PRESETS } from './projection3d.js?v=23';
+import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js?v=23';
+import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js?v=23';
+import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js?v=23';
+import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js?v=23';
+import { loadWorldGeoData } from '../share/realworld/cartography-engine.js?v=10';
+import { disposeAstroBodies3D } from '../share/realworld/astro-bodies-3d.js?v=10';
 
 const TIP_STORAGE_KEY = 'lp_tip_dismissed_v1';
 const SPEEDS = [0.5, 1, 2, 4];
@@ -252,6 +254,19 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
   wirePopoverToggle('lpDetailsBtn', 'lpDetailsPopover');
   wirePopoverToggle('lpLayersBtn', 'lpLayersPopover');
 
+  // Outside-click dismissal for Details & Layers popovers
+  document.addEventListener('pointerdown', (e) => {
+    const target = e.target;
+    if (!(target instanceof Element)) return;
+    Object.entries(POPOVER_TRIGGER_MAP).forEach(([pid, bid]) => {
+      const pop = document.getElementById(pid);
+      if (!pop || pop.hidden) return;
+      if (pop.contains(target) || target.closest(`#${bid}`)) return;
+      pop.hidden = true;
+      document.getElementById(bid)?.setAttribute('aria-expanded', 'false');
+    });
+  });
+
   document.querySelectorAll('[data-close-popover]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const targetId = btn.getAttribute('data-close-popover');
@@ -335,7 +350,12 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
 
   function setInsetExpanded(next) {
     state.insetExpanded = Boolean(next);
-    if (state.insetExpanded) dismissFirstTimeTip();
+    if (state.insetExpanded) {
+      dismissFirstTimeTip();
+      if (window.innerWidth >= 1100) {
+        sidebarApi?.setOpen?.(false);
+      }
+    }
     document.body.classList.toggle('lp-split-active', state.insetExpanded);
     invalidateLayoutCache();
     drawCurrent();
@@ -679,6 +699,10 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
       const p = PRESETS[key];
       if (!p) return;
       applyPresetState(p);
+      if (camera.preset !== 'horizon' && state.timeMode !== 'orbit') {
+        state.timeMode = 'orbit';
+        syncTimeModeUI();
+      }
       document.querySelectorAll('[data-preset]').forEach((b) => b.classList.toggle('is-active', b === btn));
       if (window.innerWidth < 1024) {
         sidebarApi?.setOpen?.(false);
@@ -718,8 +742,10 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
   function setPlaying(playing) {
     state.playing = playing;
     playBtn?.setAttribute('aria-pressed', String(playing));
-    if (playIcon) playIcon.hidden = playing;
-    if (pauseIcon) pauseIcon.hidden = !playing;
+    playBtn?.classList.toggle('is-playing', playing);
+    playBtn?.setAttribute('data-tooltip', playing ? 'หยุดแอนิเมชัน' : 'เล่นแอนิเมชัน');
+    playIcon?.toggleAttribute('hidden', playing);
+    pauseIcon?.toggleAttribute('hidden', !playing);
     if (playLabel) playLabel.textContent = playing ? 'หยุด' : 'เล่น';
     if (playing && state.activeTab === 'stage' && !document.hidden) {
       startAnimationLoop();
@@ -1118,8 +1144,10 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
   // Keyboard shortcuts
   document.addEventListener('keydown', (e) => {
     const tag = e.target?.tagName?.toLowerCase();
+    const isInteractive = tag === 'input' || tag === 'select' || tag === 'textarea' || tag === 'button' || tag === 'a' || tag === 'summary' || e.target?.getAttribute?.('role') === 'button';
     if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
     if (e.code === 'Space') {
+      if (isInteractive) return;
       e.preventDefault();
       setPlaying(!state.playing);
     } else if (e.key === '1') {
@@ -1227,6 +1255,8 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
 
   // Initial render (NO unconditional rAF loop — 0% idle GPU!)
   setMoonTextureLoadCallback(() => drawCurrent());
+  loadWorldGeoData().then(() => drawCurrent()).catch(() => {});
+  window.addEventListener('pagehide', () => disposeAstroBodies3D());
   syncLayerUI();
   syncSkyLayerUI();
   syncTimeModeUI();
