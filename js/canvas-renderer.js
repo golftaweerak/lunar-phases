@@ -32,7 +32,7 @@ import {
   computeTidalEllipsoidAxes,
   computeTrueScaleGeometry,
   REAL_ORBIT_E
-} from './lunar-engine.js?v=26';
+} from './lunar-engine.js?v=27';
 import {
   createProjector,
   drawLine3D,
@@ -46,8 +46,8 @@ import {
   measureCleanLabel,
   labelCollisionGuard,
   sampleCircle3D
-} from './projection3d.js?v=26';
-import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=26';
+} from './projection3d.js?v=27';
+import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=27';
 import { getGeoData, bakePhysicalEarthTextures } from '../share/realworld/cartography-engine.js?v=10';
 import { renderLunarOrbit3D, renderLunarCloseUp3D } from '../share/realworld/astro-bodies-3d.js?v=10';
 
@@ -1591,11 +1591,19 @@ export function drawMoonExpandedPanel(ctx, rect, solved, isDark, isHorizonMode =
   ctx.fillStyle = isDark ? '#bae6fd' : '#0369a1';
   ctx.fillText('ย่อ', btnX + btnW / 2, btnY + btnH / 2 + 0.5);
 
+  const hitPad = 10;
+  const hitW = Math.max(36, btnW + hitPad * 2);
+  const hitH = Math.max(36, btnH + hitPad * 2);
   lastInsetHitBoxes = {
     mode: 'expanded',
     expanded: true,
     isCompactViewport: isTwoCol,
-    toggleBtn: { x: btnX - 4, y: btnY - 4, w: btnW + 8, h: btnH + 8 },
+    toggleBtn: {
+      x: btnX + (btnW - hitW) / 2,
+      y: btnY + (btnH - hitH) / 2,
+      w: hitW,
+      h: hitH
+    },
     collapseBtn: null,
     card: null
   };
@@ -1667,15 +1675,18 @@ export function drawMoonExpandedPanel(ctx, rect, solved, isDark, isHorizonMode =
   ctx.fillStyle = compCol;
   ctx.textBaseline = 'middle';
   const compGap = isTwoCol ? 6 : 8;
-  const drawMoonExpandedSolarPad = Math.max(8, Math.min(14, w * 0.03));
+  const compMinX = x + 8;
+  const compMaxX = x + w - 8;
   if (!isHorizonMode) {
     ctx.textAlign = 'center';
     ctx.fillText('N', cx, discCy - ringR - compGap);
     ctx.fillText('S', cx, discCy + ringR + compGap);
-    ctx.textAlign = 'right';
-    ctx.fillText(isTwoCol || w < 340 ? 'W' : 'W (ต.ต.)', x + w - drawMoonExpandedSolarPad, discCy);
     ctx.textAlign = 'left';
-    ctx.fillText(isTwoCol || w < 340 ? 'E' : 'E (ต.อ.)', x + drawMoonExpandedSolarPad, discCy);
+    const wX = clamp(cx + ringR + compGap, compMinX, compMaxX);
+    ctx.fillText(isTwoCol || w < 340 ? 'W' : 'W (ต.ต.)', wX, discCy);
+    ctx.textAlign = 'right';
+    const eX = clamp(cx - ringR - compGap, compMinX, compMaxX);
+    ctx.fillText(isTwoCol || w < 340 ? 'E' : 'E (ต.อ.)', eX, discCy);
   } else {
     ctx.textAlign = 'center';
     ctx.fillText(isTwoCol ? 'Z' : 'Z (เหนือศีรษะ)', cx, discCy - ringR - compGap);
@@ -1692,21 +1703,23 @@ export function drawMoonExpandedPanel(ctx, rect, solved, isDark, isHorizonMode =
     if (!isHorizonMode) {
       if (isTwoCol) {
         const sunY = lay.bodyTop + 9;
+        const moonColLeft = Math.max(x + 10, cx - ringR - 22);
+        const moonColRight = Math.min(lay.infoX - 10, cx + ringR + 22);
         if (psi < 180) {
           ctx.textAlign = 'right';
-          ctx.fillText('← ☉', lay.infoX - 10, sunY);
+          ctx.fillText('← ☉', moonColRight, sunY);
         } else {
           ctx.textAlign = 'left';
-          ctx.fillText('☉ →', x + 12, sunY);
+          ctx.fillText('☉ →', moonColLeft, sunY);
         }
       } else {
         const sunY = Math.max(y + 54, discCy - ringR * 0.72);
         if (psi < 180) {
           ctx.textAlign = 'right';
-          ctx.fillText('← แสงอาทิตย์', x + w - 16, sunY);
+          ctx.fillText('← แสงอาทิตย์', clamp(cx + ringR + 82, x + 90, x + w - 16), sunY);
         } else {
           ctx.textAlign = 'left';
-          ctx.fillText('แสงอาทิตย์ →', x + 16, sunY);
+          ctx.fillText('แสงอาทิตย์ →', clamp(cx - ringR - 82, x + 16, x + w - 90), sunY);
         }
       }
     } else {
@@ -3149,12 +3162,14 @@ function renderHorizonDome(ctx, width, height, state, solved, camera, layoutOpts
 
   // Bottom-left compact status card strictly clamped inside stageRect (hidden on narrow mobile to clear Moon Pill)
   if (!(width < 460 && !state.insetExpanded)) {
+    const isNarrowSky = width < 460;
     const cardX = stageRect.x + 14;
     const cardW = Math.min(stageRect.w - 24, stageRect.w < 460 ? 200 : 236);
-    const cardY = Math.max(stageRect.y + 6, stageRect.y + stageRect.h - 90);
+    const cardH = isNarrowSky ? 68 : 82;
+    const cardY = Math.max(stageRect.y + 6, stageRect.y + stageRect.h - (isNarrowSky ? 100 : 90));
     ctx.save();
     ctx.beginPath();
-    ctx.roundRect(cardX, cardY, Math.max(160, cardW), 82, 14);
+    ctx.roundRect(cardX, cardY, Math.max(160, cardW), cardH, 14);
     ctx.fillStyle = isDark ? 'rgba(8, 15, 32, 0.86)' : 'rgba(255, 255, 255, 0.90)';
     ctx.fill();
     ctx.strokeStyle = isDark ? 'rgba(125, 211, 252, 0.25)' : 'rgba(2, 132, 199, 0.22)';
@@ -3162,19 +3177,19 @@ function renderHorizonDome(ctx, width, height, state, solved, camera, layoutOpts
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.font = '700 11px Kanit, Sarabun, sans-serif';
+    ctx.font = `700 ${isNarrowSky ? 10.5 : 11}px Kanit, Sarabun, sans-serif`;
     ctx.fillStyle = isDark ? '#7dd3fc' : '#0369a1';
-    ctx.fillText(`ท้องฟ้าละติจูด ${solved.latitudeDeg.toFixed(0)}°${solved.latitudeDeg >= 0 ? 'N' : 'S'}`, cardX + 12, cardY + 20);
+    ctx.fillText(`ท้องฟ้าละติจูด ${solved.latitudeDeg.toFixed(0)}°${solved.latitudeDeg >= 0 ? 'N' : 'S'}`, cardX + 12, cardY + (isNarrowSky ? 16 : 20));
 
-    ctx.font = '600 10.2px Sarabun, sans-serif';
+    ctx.font = `600 ${isNarrowSky ? 9.5 : 10.2}px Sarabun, sans-serif`;
     ctx.fillStyle = isDark ? '#e2e8f0' : '#0f172a';
-    ctx.fillText(`ขึ้น ${solved.sky.riseText}  •  สูงสุด ${solved.sky.transitText}  •  ตก ${solved.sky.setText}`, cardX + 12, cardY + 42);
+    ctx.fillText(`ขึ้น ${solved.sky.riseText}  •  สูงสุด ${solved.sky.transitText}  •  ตก ${solved.sky.setText}`, cardX + 12, cardY + (isNarrowSky ? 35 : 42));
 
     ctx.fillStyle = solved.sky.moon.aboveHorizon ? (isDark ? '#34d399' : '#059669') : (isDark ? '#fb7185' : '#e11d48');
     ctx.fillText(
       solved.sky.moon.aboveHorizon ? 'ดวงจันทร์อยู่เหนือขอบฟ้า' : 'ดวงจันทร์ลับขอบฟ้า',
       cardX + 12,
-      cardY + 63
+      cardY + (isNarrowSky ? 53 : 63)
     );
     ctx.restore();
   }
