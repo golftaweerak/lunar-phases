@@ -18,12 +18,12 @@ import {
   computeMonthlyCurve,
   computeDailyTideCurve,
   getDefaultLayerVisibility
-} from './lunar-engine.js?v=25';
-import { CAMERA_PRESETS } from './projection3d.js?v=25';
-import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js?v=25';
-import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js?v=25';
-import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js?v=25';
-import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js?v=25';
+} from './lunar-engine.js?v=26';
+import { CAMERA_PRESETS } from './projection3d.js?v=26';
+import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js?v=26';
+import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js?v=26';
+import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js?v=26';
+import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js?v=26';
 import { loadWorldGeoData } from '../share/realworld/cartography-engine.js?v=10';
 import { disposeAstroBodies3D } from '../share/realworld/astro-bodies-3d.js?v=10';
 
@@ -310,28 +310,56 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
 
   function syncTiltWhatIfUI() {
     const tilted = Boolean(state.useTilt);
+    const locked = Boolean(state.tidalLocked);
+    const isNatural = tilted && locked;
     const realBtn = document.getElementById('lpTiltRealBtn');
     const flatBtn = document.getElementById('lpTiltFlatBtn');
+    const noSpinBtn = document.getElementById('lpNoSpinBtn');
     const note = document.getElementById('lpTiltInsightNote');
     if (realBtn) {
-      realBtn.classList.toggle('is-active', tilted);
-      realBtn.setAttribute('aria-pressed', String(tilted));
+      realBtn.classList.toggle('is-active', isNatural);
+      realBtn.setAttribute('aria-pressed', String(isNatural));
     }
     if (flatBtn) {
       flatBtn.classList.toggle('is-active', !tilted);
       flatBtn.setAttribute('aria-pressed', String(!tilted));
     }
-    if (note) note.hidden = tilted;
+    if (noSpinBtn) {
+      noSpinBtn.classList.toggle('is-active', !locked);
+      noSpinBtn.setAttribute('aria-pressed', String(!locked));
+    }
+    if (note) {
+      if (!locked) {
+        note.textContent = 'หากไม่หมุนรอบตัวเอง คนบนโลกจะเห็นครบทั้งด้านใกล้และด้านไกล — ดวงจันทร์จริงต้องหมุน 1 รอบเท่าคาบโคจร!';
+        note.hidden = false;
+      } else if (!tilted) {
+        note.textContent = 'เงาตรงแนวทุกเดือน — เกิดสุริยุปราคา & จันทรุปราคาทุกรอบเดือน!';
+        note.hidden = false;
+      } else {
+        note.hidden = true;
+      }
+    }
     if (chkOrbitTilt) chkOrbitTilt.checked = tilted;
+    if (chkTidalLock) chkTidalLock.checked = locked;
   }
 
   document.getElementById('lpTiltRealBtn')?.addEventListener('click', () => {
     state.useTilt = true;
+    state.tidalLocked = true;
     syncTiltWhatIfUI();
     drawCurrent();
   });
   document.getElementById('lpTiltFlatBtn')?.addEventListener('click', () => {
     state.useTilt = false;
+    state.tidalLocked = true;
+    syncTiltWhatIfUI();
+    drawCurrent();
+  });
+  document.getElementById('lpNoSpinBtn')?.addEventListener('click', () => {
+    state.useTilt = true;
+    state.tidalLocked = false;
+    state.layers.tidalFlag = true;
+    syncLayerUI();
     syncTiltWhatIfUI();
     drawCurrent();
   });
@@ -698,6 +726,7 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
   });
   chkTidalLock?.addEventListener('change', () => {
     state.tidalLocked = chkTidalLock.checked;
+    syncTiltWhatIfUI();
     drawCurrent();
   });
   chkShowSidereal?.addEventListener('change', () => {

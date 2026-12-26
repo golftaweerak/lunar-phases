@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'lunar-phases-';
-const CACHE_NAME = 'lunar-phases-v25';
+const CACHE_NAME = 'lunar-phases-v26';
 const KATEX_CDN_PREFIX = 'https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/';
 const KATEX_PRECACHE = [
   `${KATEX_CDN_PREFIX}katex.min.css`,

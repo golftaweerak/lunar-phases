@@ -32,7 +32,7 @@ import {
   computeTidalEllipsoidAxes,
   computeTrueScaleGeometry,
   REAL_ORBIT_E
-} from './lunar-engine.js?v=25';
+} from './lunar-engine.js?v=26';
 import {
   createProjector,
   drawLine3D,
@@ -46,8 +46,8 @@ import {
   measureCleanLabel,
   labelCollisionGuard,
   sampleCircle3D
-} from './projection3d.js?v=25';
-import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=25';
+} from './projection3d.js?v=26';
+import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=26';
 import { getGeoData, bakePhysicalEarthTextures } from '../share/realworld/cartography-engine.js?v=10';
 import { renderLunarOrbit3D, renderLunarCloseUp3D } from '../share/realworld/astro-bodies-3d.js?v=10';
 
@@ -354,6 +354,7 @@ function drawHalfLitSphere3D(ctx, proj, center, radiusPx, {
  */
 export function drawMoonDiscPhase(ctx, cx, cy, radius, elongationDeg, {
   rotationRad = 0,
+  surfaceYawRad = 0,
   eclipse = null,
   showTexture = true,
   isDark = true,
@@ -365,7 +366,7 @@ export function drawMoonDiscPhase(ctx, cx, cy, radius, elongationDeg, {
   if (showTexture && radius >= 10) {
     const texImg3D = ensureMoonTexture();
     const cu = renderLunarCloseUp3D(ctx, cx, cy, radius, psi, {
-      rotationRad, eclipse, isDark, dpr, moonPhotoImg: texImg3D
+      rotationRad, surfaceYawRad, eclipse, isDark, dpr, moonPhotoImg: texImg3D
     });
     if (cu.rendered) {
       if (!(eclipse && eclipse.isSolar && eclipse.kind !== 'none')) {
@@ -1853,6 +1854,7 @@ function drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, isHori
     if (moonSetBelow) ctx.globalAlpha = 0.30;
     drawMoonDiscPhase(ctx, x + 23, y + boxH / 2, inset.moonR, psi, {
       rotationRad: rotRad,
+      surfaceYawRad: solved.sidereal?.tidalLocked === false ? (-psi * Math.PI / 180) : 0,
       eclipse: solved.eclipse,
       showTexture: true,
       isDark,
@@ -1940,6 +1942,7 @@ function drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, isHori
   if (moonSetBelow) ctx.globalAlpha = 0.20;
   drawMoonDiscPhase(ctx, dcx, discCy, discR, psi, {
     rotationRad: rotRad,
+    surfaceYawRad: solved.sidereal?.tidalLocked === false ? (-psi * Math.PI / 180) : 0,
     eclipse: solved.eclipse,
     showTexture: true,
     isDark
