@@ -370,6 +370,63 @@ html.gg-embed-mode .lp-stage-panel {
   max-width: 100%;
 }
 
+/* 1-Click What-If Aha! Bar (Orbit Inclination 5.14° vs 0°) */
+.lp-whatif-bar {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+  padding: 0.25rem 0.45rem;
+  border-radius: 9999px;
+  background: var(--lp-panel-bg);
+  border: 1px solid var(--lp-panel-border);
+  pointer-events: auto;
+  max-width: calc(100% - 16px);
+}
+.lp-whatif-bar[hidden] { display: none !important; }
+.lp-whatif-btn {
+  appearance: none;
+  min-height: 28px;
+  padding: 0 0.65rem;
+  border-radius: 9999px;
+  border: 1px solid var(--lp-panel-border);
+  background: transparent;
+  color: var(--lp-muted);
+  font-family: var(--gg-font-body);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.lp-whatif-btn.is-active {
+  background: rgba(2, 132, 199, 0.16);
+  border-color: rgba(2, 132, 199, 0.55);
+  color: #0284c7;
+}
+html.dark .lp-whatif-btn.is-active,
+html[data-color-mode="dark"] .lp-whatif-btn.is-active {
+  background: rgba(125, 211, 252, 0.18);
+  border-color: rgba(125, 211, 252, 0.55);
+  color: #7dd3fc;
+}
+.lp-whatif-note {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #d97706;
+  padding: 0 0.4rem;
+  white-space: nowrap;
+}
+html.dark .lp-whatif-note,
+html[data-color-mode="dark"] .lp-whatif-note {
+  color: #fde047;
+}
+.lp-whatif-note[hidden] { display: none !important; }
+@media (max-width: 720px), (max-height: 540px) {
+  .lp-whatif-note { display: none !important; }
+}
+
 .lp-unified-toolbar {
   display: inline-flex;
   flex-wrap: nowrap;

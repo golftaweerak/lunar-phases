@@ -20,7 +20,7 @@
     integrity="sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG" crossorigin="anonymous">
   <link rel="preload" as="image" href="./assets/moon-texture.jpg">
   <link rel="stylesheet" href="./share/aurora-shell.css?v=10">
-  <link rel="stylesheet" href="./styles/main.css?v=23">
+  <link rel="stylesheet" href="./styles/main.css?v=25">
 </head>
 
 <body class="lp-immersive-tab">
@@ -312,6 +312,12 @@
           </div>
         </div>
 
+        <div class="lp-whatif-bar" id="lpWhatIfBar" role="group" aria-label="ทดลองความเอียงระนาบวงโคจร">
+          <button type="button" class="lp-whatif-btn is-active" id="lpTiltRealBtn" aria-pressed="true">ธรรมชาติ: เอียง 5.14°</button>
+          <button type="button" class="lp-whatif-btn" id="lpTiltFlatBtn" aria-pressed="false">ทดลอง: ไม่เอียง 0°</button>
+          <span class="lp-whatif-note" id="lpTiltInsightNote" hidden>เงาตรงแนวทุกเดือน — เกิดสุริยุปราคา &amp; จันทรุปราคาทุกรอบเดือน!</span>
+        </div>
+
         <!-- Compact Live Mission Checklist Card -->
         <div class="lp-checklist-card" id="lpChecklistCard" hidden>
           <div class="lp-checklist-head">
@@ -530,7 +536,7 @@
     crossorigin="anonymous"></script>
   <script type="module">
     import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js?v=10';
-    import { initLunarPhasesApp } from './js/app.js?v=23';
+    import { initLunarPhasesApp } from './js/app.js?v=25';
     initLunarPhasesApp({ initAuroraSidebar, toggleColorMode });
   </script>
 </body>

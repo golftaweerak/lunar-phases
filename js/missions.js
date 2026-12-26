@@ -3,7 +3,7 @@
  * Strict hygiene: every plainTitle is free of raw `$` or `\text{}` LaTeX leaks.
  */
 
-import { PERIGEE_KM, APOGEE_KM, MEAN_DISTANCE_KM } from './lunar-engine.js?v=23';
+import { PERIGEE_KM, APOGEE_KM, MEAN_DISTANCE_KM } from './lunar-engine.js?v=25';
 
 export const LUNAR_MISSIONS = [
   {

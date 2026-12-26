@@ -18,12 +18,12 @@ import {
   computeMonthlyCurve,
   computeDailyTideCurve,
   getDefaultLayerVisibility
-} from './lunar-engine.js?v=23';
-import { CAMERA_PRESETS } from './projection3d.js?v=23';
-import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js?v=23';
-import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js?v=23';
-import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js?v=23';
-import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js?v=23';
+} from './lunar-engine.js?v=25';
+import { CAMERA_PRESETS } from './projection3d.js?v=25';
+import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js?v=25';
+import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js?v=25';
+import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js?v=25';
+import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js?v=25';
 import { loadWorldGeoData } from '../share/realworld/cartography-engine.js?v=10';
 import { disposeAstroBodies3D } from '../share/realworld/astro-bodies-3d.js?v=10';
 
@@ -308,16 +308,47 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     }
   }
 
+  function syncTiltWhatIfUI() {
+    const tilted = Boolean(state.useTilt);
+    const realBtn = document.getElementById('lpTiltRealBtn');
+    const flatBtn = document.getElementById('lpTiltFlatBtn');
+    const note = document.getElementById('lpTiltInsightNote');
+    if (realBtn) {
+      realBtn.classList.toggle('is-active', tilted);
+      realBtn.setAttribute('aria-pressed', String(tilted));
+    }
+    if (flatBtn) {
+      flatBtn.classList.toggle('is-active', !tilted);
+      flatBtn.setAttribute('aria-pressed', String(!tilted));
+    }
+    if (note) note.hidden = tilted;
+    if (chkOrbitTilt) chkOrbitTilt.checked = tilted;
+  }
+
+  document.getElementById('lpTiltRealBtn')?.addEventListener('click', () => {
+    state.useTilt = true;
+    syncTiltWhatIfUI();
+    drawCurrent();
+  });
+  document.getElementById('lpTiltFlatBtn')?.addEventListener('click', () => {
+    state.useTilt = false;
+    syncTiltWhatIfUI();
+    drawCurrent();
+  });
+
   function syncContextToolbar() {
     const isHorizon = camera.preset === 'horizon';
     const orbitChips = document.getElementById('lpQuickLayerChips');
     const skyChips = document.getElementById('lpSkyQuickChips');
     const orbitList = document.getElementById('lpOrbitLayersList');
     const skyList = document.getElementById('lpSkyLayersList');
+    const whatIfBar = document.getElementById('lpWhatIfBar');
     if (orbitChips) orbitChips.hidden = isHorizon;
     if (skyChips) skyChips.hidden = !isHorizon;
     if (orbitList) orbitList.hidden = isHorizon;
     if (skyList) skyList.hidden = !isHorizon;
+    if (whatIfBar) whatIfBar.hidden = isHorizon;
+    syncTiltWhatIfUI();
     invalidateLayoutCache();
   }
 
@@ -662,6 +693,7 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
   });
   chkOrbitTilt?.addEventListener('change', () => {
     state.useTilt = chkOrbitTilt.checked;
+    syncTiltWhatIfUI();
     drawCurrent();
   });
   chkTidalLock?.addEventListener('change', () => {
