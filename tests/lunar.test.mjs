@@ -393,7 +393,7 @@ test('index.html enforces astronomy category, hidden nightVisionBtn, and require
 
 test('sw.js sets CACHE_NAME lunar-phases-v23, precaches moon-texture.jpg, tooltip.js & astro-bodies-3d.js, ignores search, and caches KaTeX 0.19.1', () => {
   const sw = readText('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'lunar-phases-v23'"));
+  assert.ok(sw.includes("CACHE_NAME = 'lunar-phases-v24'"));
   assert.ok(sw.includes('share/tooltip.js'));
   assert.ok(sw.includes("'./assets/moon-texture.jpg'"));
   assert.ok(sw.includes('share/realworld/diorama-core.js'));
