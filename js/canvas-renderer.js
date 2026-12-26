@@ -32,7 +32,7 @@ import {
   computeTidalEllipsoidAxes,
   computeTrueScaleGeometry,
   REAL_ORBIT_E
-} from './lunar-engine.js?v=27';
+} from './lunar-engine.js?v=28';
 import {
   createProjector,
   drawLine3D,
@@ -46,8 +46,8 @@ import {
   measureCleanLabel,
   labelCollisionGuard,
   sampleCircle3D
-} from './projection3d.js?v=27';
-import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=27';
+} from './projection3d.js?v=28';
+import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=28';
 import { getGeoData, bakePhysicalEarthTextures } from '../share/realworld/cartography-engine.js?v=10';
 import { renderLunarOrbit3D, renderLunarCloseUp3D } from '../share/realworld/astro-bodies-3d.js?v=10';
 
@@ -1681,12 +1681,13 @@ export function drawMoonExpandedPanel(ctx, rect, solved, isDark, isHorizonMode =
     ctx.textAlign = 'center';
     ctx.fillText('N', cx, discCy - ringR - compGap);
     ctx.fillText('S', cx, discCy + ringR + compGap);
+    const useShortEW = isTwoCol || w < 380 || (cx - ringR - compGap - 46 < compMinX) || (cx + ringR + compGap + 46 > compMaxX);
     ctx.textAlign = 'left';
-    const wX = clamp(cx + ringR + compGap, compMinX, compMaxX);
-    ctx.fillText(isTwoCol || w < 340 ? 'W' : 'W (ต.ต.)', wX, discCy);
+    const wX = clamp(cx + ringR + compGap, compMinX, compMaxX - (useShortEW ? 14 : 46));
+    ctx.fillText(useShortEW ? 'W' : 'W (ต.ต.)', wX, discCy);
     ctx.textAlign = 'right';
-    const eX = clamp(cx - ringR - compGap, compMinX, compMaxX);
-    ctx.fillText(isTwoCol || w < 340 ? 'E' : 'E (ต.อ.)', eX, discCy);
+    const eX = clamp(cx - ringR - compGap, compMinX + (useShortEW ? 14 : 46), compMaxX);
+    ctx.fillText(useShortEW ? 'E' : 'E (ต.อ.)', eX, discCy);
   } else {
     ctx.textAlign = 'center';
     ctx.fillText(isTwoCol ? 'Z' : 'Z (เหนือศีรษะ)', cx, discCy - ringR - compGap);
@@ -1702,7 +1703,7 @@ export function drawMoonExpandedPanel(ctx, rect, solved, isDark, isHorizonMode =
     ctx.textBaseline = 'middle';
     if (!isHorizonMode) {
       if (isTwoCol) {
-        const sunY = lay.bodyTop + 9;
+        const sunY = Math.max(lay.bodyTop + 10, discCy - ringR * 0.55);
         const moonColLeft = Math.max(x + 10, cx - ringR - 22);
         const moonColRight = Math.min(lay.infoX - 10, cx + ringR + 22);
         if (psi < 180) {
