@@ -1830,7 +1830,7 @@ export function drawMoonExpandedPanel(ctx, rect, solved, isDark, isHorizonMode =
     ctx.fillStyle = isDark ? '#fbbf24' : '#b45309';
     ctx.font = '500 10.5px Sarabun, sans-serif';
     ctx.fillText(
-      isHorizonMode ? 'เอียงตามท้องฟ้าจริง (Zenith-up) • วงประ = ขนาดเฉลี่ย' : 'เหนืออยู่บน (มาตรฐาน สสวท.) • วงประ = ขนาดเฉลี่ย',
+      isHorizonMode ? 'เอียงตามท้องฟ้าจริง (Zenith-up) • วงประ = ขนาดเฉลี่ย' : 'เหนืออยู่บน (แผนที่มาตรฐาน) • วงประ = ขนาดเฉลี่ย',
       cx,
       lay.lineYs[4]
     );
@@ -2077,7 +2077,7 @@ function drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, isHori
   ctx.font = '500 9px Sarabun, sans-serif';
   ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
   ctx.fillText(
-    isHorizonMode ? 'เอียงตามท้องฟ้าจริง' : 'เหนืออยู่บน (มาตรฐาน สสวท.)',
+    isHorizonMode ? 'เอียงตามท้องฟ้าจริง' : 'เหนืออยู่บน (แผนที่มาตรฐาน)',
     dcx,
     y + boxH - 12
   );
