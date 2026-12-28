@@ -3,7 +3,7 @@
  * Strict hygiene: every plainTitle is free of raw `$` or `\text{}` LaTeX leaks.
  */
 
-import { PERIGEE_KM, APOGEE_KM, MEAN_DISTANCE_KM } from './lunar-engine.js?v=35';
+import { PERIGEE_KM, APOGEE_KM, MEAN_DISTANCE_KM } from './lunar-engine.js?v=36';
 
 export const GLOSSARY_TERMS = {
   SynodicMonth: {
@@ -16,7 +16,7 @@ export const GLOSSARY_TERMS = {
   },
   Elongation: {
     titleTh: 'Elongation (ψ) — มุมห่างเชิงมุม',
-    bodyTh: 'มุมระหว่างดวงจันทร์กับดวงอาทิตย์เมื่อมองจากโลก (0° = จันทร์ดับ, 90° = ขึ้น 8 ค่ำ, 180° = จันทร์เพ็ญ, 270° = แรม 8 ค่ำ) กำหนดสัดส่วนสว่าง k = (1 − cos ψ)/2'
+    bodyTh: 'มุมระหว่างดวงจันทร์กับดวงอาทิตย์เมื่อมองจากโลก (0° = จันทร์ดับ, 90° = ขึ้น 8 ค่ำ, 180° = จันทร์เพ็ญ, 270° = แรม 8 ค่ำ) กำหนดสัดส่วนสว่าง k ≈ (1 − cos ψ)/2 (แม่นยำสูงเนื่องจาก ระยะโลก–ดวงจันทร์ ≪ 1 AU)'
   },
   LineOfNodes: {
     titleTh: 'Line of Nodes — แนวโหนดขึ้น–ลง',

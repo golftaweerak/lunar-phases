@@ -15,7 +15,7 @@
     integrity="sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG" crossorigin="anonymous">
   <link rel="preload" as="image" href="./assets/moon-texture.jpg">
   <link rel="stylesheet" href="./share/aurora-shell.css?v=10">
-  <link rel="stylesheet" href="./styles/main.css?v=35">
+  <link rel="stylesheet" href="./styles/main.css?v=36">
 </head>
 
 <body class="lp-immersive-tab">
@@ -424,17 +424,17 @@
         <div class="lp-chart-grid">
           <div class="gg-glass-card lp-chart-card">
             <h2>สัดส่วนพื้นที่สว่างของดวงจันทร์</h2>
-            <div class="lp-chart-formula"><span data-latex="k = \frac{1 - \cos\psi}{2}">k = (1 − cos ψ) / 2</span>
+            <div class="lp-chart-formula"><span data-latex="k \approx \frac{1 - \cos\psi}{2}">k ≈ (1 − cos ψ) / 2</span>
             </div>
-            <p>เส้นสีฟ้า = สัดส่วนสว่าง (%) • จุดเหลือง/แดง = วันเกิดอุปราคา • เส้นประ = อายุจันทร์ปัจจุบัน</p>
+            <p>เส้นสีฟ้า = สัดส่วนสว่าง (%) • จุดเหลือง/แดง = วันเกิดอุปราคา • เส้นประ = อายุจันทร์ปัจจุบัน (เป็นการประมาณที่แม่นยำเนื่องจาก <i>d</i><sub>Moon</sub> ≪ 1 AU)</p>
             <canvas id="lpIllumChart" class="lp-chart-canvas" role="img"
               aria-label="กราฟสัดส่วนพื้นที่สว่างดวงจันทร์เทียบอายุจันทร์"></canvas>
           </div>
           <div class="gg-glass-card lp-chart-card">
             <h2>ละติจูดสุริยวิถีเทียบแนวโหนด</h2>
-            <div class="lp-chart-formula"><span data-latex="\beta = \arcsin(\sin i \cdot \sin(\psi - \Omega))">β =
-                arcsin(sin i · sin(ψ − Ω))</span></div>
-            <p>แถบสีแสดงขอบเขตการเกิดอุปราคา หากจันทร์ดับหรือจันทร์เพ็ญอยู่ในแถบนี้จะเกิดอุปราคา</p>
+            <div class="lp-chart-formula"><span data-latex="\beta = \arcsin(\sin i \cdot \sin(\lambda_M - \Omega))">β =
+                arcsin(sin i · sin(λM − Ω))</span></div>
+            <p>แถบสีแสดงขอบเขตการเกิดอุปราคา เมื่อ λM คือลองจิจูดสุริยวิถีของดวงจันทร์ (เทียบเท่ามุมห่างจากโหนดตามแนวโลก–ดวงอาทิตย์)</p>
             <canvas id="lpNodeChart" class="lp-chart-canvas" role="img"
               aria-label="กราฟละติจูดสุริยวิถีและหน้าต่างเกิดอุปราคา"></canvas>
           </div>
@@ -523,7 +523,8 @@
       <form method="dialog"><button type="submit" class="guide-close-btn" aria-label="ปิดคู่มือ">×</button></form>
     </div>
     <div class="guide-dialog-body">
-      <p><strong>สัดส่วนพื้นที่สว่าง:</strong> <span data-latex="k = \frac{1 - \cos\psi}{2}">k = (1 − cos ψ) / 2</span>
+      <p><strong>สัดส่วนพื้นที่สว่าง:</strong> <span data-latex="k \approx \frac{1 - \cos\psi}{2}">k ≈ (1 − cos ψ) / 2</span>
+        (แม่นยำสูงเนื่องจาก <i>d</i><sub>Moon</sub> ≪ 1 AU)
         เมื่อ <span data-latex="\psi">ψ</span> คือมุมห่างดวงจันทร์จากดวงอาทิตย์ (<span data-latex="0^\circ">0°</span> =
         จันทร์ดับ, <span data-latex="90^\circ">90°</span> = ขึ้น 8 ค่ำ, <span data-latex="180^\circ">180°</span> =
         จันทร์เพ็ญ, <span data-latex="270^\circ">270°</span> = แรม 8 ค่ำ)</p>
@@ -571,8 +572,8 @@
     crossorigin="anonymous"></script>
   <script type="module">
     import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js?v=10';
-    import { initLunarPhasesApp } from './js/app.js?v=35';
-    import { GLOSSARY_TERMS, LUNAR_MISSIONS, canUnlockMissionSolve } from './js/missions.js?v=35';
+    import { initLunarPhasesApp } from './js/app.js?v=36';
+    import { GLOSSARY_TERMS, LUNAR_MISSIONS, canUnlockMissionSolve } from './js/missions.js?v=36';
     initLunarPhasesApp({ initAuroraSidebar, toggleColorMode });
 
     // Golden UX v34: Progressive Disclosure, Mobile Bottom Sheet + Swipe-down,

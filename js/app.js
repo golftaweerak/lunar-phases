@@ -18,12 +18,12 @@ import {
   computeMonthlyCurve,
   computeDailyTideCurve,
   getDefaultLayerVisibility
-} from './lunar-engine.js?v=35';
-import { CAMERA_PRESETS } from './projection3d.js?v=35';
-import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js?v=35';
-import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js?v=35';
-import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js?v=35';
-import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js?v=35';
+} from './lunar-engine.js?v=36';
+import { CAMERA_PRESETS } from './projection3d.js?v=36';
+import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js?v=36';
+import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js?v=36';
+import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js?v=36';
+import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js?v=36';
 import { loadWorldGeoData } from '../share/realworld/cartography-engine.js?v=10';
 import { disposeAstroBodies3D } from '../share/realworld/astro-bodies-3d.js?v=10';
 
@@ -581,8 +581,8 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     const body = document.getElementById('lpDetailsBody');
     if (!body) return;
     const kPct = (solved.phase.illumination * 100).toFixed(1);
-    const f1 = texToHtml(`k = \\frac{1 - \\cos(${solved.elongationDeg.toFixed(0)}^\\circ)}{2} = ${(solved.phase.illumination).toFixed(3)}`, true);
-    const f2 = texToHtml(`\\beta = \\arcsin(\\sin ${solved.inclinationDeg.toFixed(2)}^\\circ \\cdot \\sin(${solved.elongationDeg.toFixed(0)}^\\circ - ${solved.nodeAngleDeg.toFixed(0)}^\\circ)) = ${solved.eclipse.eclipticLatDeg.toFixed(2)}^\\circ`, true);
+    const f1 = texToHtml(`k \\approx \\frac{1 - \\cos(${solved.elongationDeg.toFixed(0)}^\\circ)}{2} = ${(solved.phase.illumination).toFixed(3)}`, true);
+    const f2 = texToHtml(`\\beta = \\arcsin(\\sin ${solved.inclinationDeg.toFixed(2)}^\\circ \\cdot \\sin(\\lambda_M - \\Omega)) = ${solved.eclipse.eclipticLatDeg.toFixed(2)}^\\circ`, true);
     body.innerHTML = `
       <div class="lp-kpi-grid">
         <div class="lp-kpi"><div class="lp-kpi-label">ดิถีจันทรคติไทย</div><div class="lp-kpi-val">${solved.phase.shortTh}</div></div>
