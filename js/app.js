@@ -18,12 +18,12 @@ import {
   computeMonthlyCurve,
   computeDailyTideCurve,
   getDefaultLayerVisibility
-} from './lunar-engine.js?v=28';
-import { CAMERA_PRESETS } from './projection3d.js?v=28';
-import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js?v=28';
-import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js?v=28';
-import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js?v=28';
-import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js?v=28';
+} from './lunar-engine.js?v=35';
+import { CAMERA_PRESETS } from './projection3d.js?v=35';
+import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js?v=35';
+import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js?v=35';
+import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js?v=35';
+import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js?v=35';
 import { loadWorldGeoData } from '../share/realworld/cartography-engine.js?v=10';
 import { disposeAstroBodies3D } from '../share/realworld/astro-bodies-3d.js?v=10';
 
@@ -615,7 +615,7 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     const listEl = document.getElementById('lpChecklistList');
     if (titleEl) titleEl.textContent = mission.plainTitle;
     if (statusEl) {
-      statusEl.textContent = res.passed ? 'ผ่านครบทุกเงื่อนไข' : `${res.checks.filter((c) => c.met).length}/${res.checks.length}`;
+      statusEl.textContent = res.passed ? 'ผ่านครบทุกเงื่อนไข' : `ขั้นตอนย่อย ${res.checks.filter((c) => c.met).length}/${res.checks.length}`;
       statusEl.classList.toggle('is-passed', res.passed);
     }
     if (listEl) {
@@ -1055,6 +1055,7 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     });
     const dailyCurve = computeDailyTideCurve({
       elongationDeg: solved.elongationDeg,
+      localTimeHours: state.localTimeHours,
       distanceKm: solved.distanceKm,
       samples: 96
     });

@@ -10,12 +10,27 @@
   box-sizing: border-box;
 }
 
+html[data-color-mode="light"]:not(.dark) .lp-term-chip,
+html[data-color-mode="light"]:not(.dark) .lp-adv-badge,
+html[data-color-mode="light"]:not(.dark) .lp-mission-pill {
+  color: #075985 !important;
+  border-color: rgba(3, 105, 161, 0.45) !important;
+}
+html[data-color-mode="light"]:not(.dark) .lp-term-chip {
+  background: transparent !important;
+  border-bottom-color: #0369a1 !important;
+}
+html[data-color-mode="light"]:not(.dark) .lp-adv-badge {
+  background: rgba(3, 105, 161, 0.10) !important;
+}
+
 :root {
-  --lp-accent: #0284c7;
+  --aurora-accent-text: #075985;
+  --lp-accent: #0369a1;
   --lp-accent-soft: rgba(2, 132, 199, 0.14);
   --lp-accent-border: rgba(2, 132, 199, 0.42);
   --lp-emerald: #059669;
-  --lp-amber: #d97706;
+  --lp-amber: #92400e;
   --lp-rose: #e11d48;
   --lp-violet: #7c3aed;
   --lp-panel-bg: rgba(255, 255, 255, 0.82);
@@ -403,7 +418,7 @@ html.gg-embed-mode .lp-stage-panel {
 .lp-whatif-btn.is-active {
   background: rgba(2, 132, 199, 0.16);
   border-color: rgba(2, 132, 199, 0.55);
-  color: #0284c7;
+  color: #0369a1;
 }
 html.dark .lp-whatif-btn.is-active,
 html[data-color-mode="dark"] .lp-whatif-btn.is-active {
@@ -414,7 +429,7 @@ html[data-color-mode="dark"] .lp-whatif-btn.is-active {
 .lp-whatif-note {
   font-size: 0.72rem;
   font-weight: 600;
-  color: #d97706;
+  color: #92400e;
   padding: 0 0.4rem;
   white-space: nowrap;
 }
@@ -1431,7 +1446,21 @@ dialog.guide-dialog::backdrop {
 
 /* Tablet & Mobile (< 1100px): Floating Bottom Tab Bar */
 @media (max-width: 1099px) {
-  :root {
+  html[data-color-mode="light"]:not(.dark) .lp-term-chip,
+html[data-color-mode="light"]:not(.dark) .lp-adv-badge,
+html[data-color-mode="light"]:not(.dark) .lp-mission-pill {
+  color: #075985 !important;
+  border-color: rgba(3, 105, 161, 0.45) !important;
+}
+html[data-color-mode="light"]:not(.dark) .lp-term-chip {
+  background: transparent !important;
+  border-bottom-color: #0369a1 !important;
+}
+html[data-color-mode="light"]:not(.dark) .lp-adv-badge {
+  background: rgba(3, 105, 161, 0.10) !important;
+}
+
+:root {
     --lp-dock-bottom: 72px;
   }
 
@@ -1601,7 +1630,21 @@ dialog.guide-dialog::backdrop {
 
 /* Mobile Landscape Ergonomics (<= 540px height): shrink dock bottom clearance */
 @media (max-height: 540px) and (min-width: 560px) {
-  :root {
+  html[data-color-mode="light"]:not(.dark) .lp-term-chip,
+html[data-color-mode="light"]:not(.dark) .lp-adv-badge,
+html[data-color-mode="light"]:not(.dark) .lp-mission-pill {
+  color: #075985 !important;
+  border-color: rgba(3, 105, 161, 0.45) !important;
+}
+html[data-color-mode="light"]:not(.dark) .lp-term-chip {
+  background: transparent !important;
+  border-bottom-color: #0369a1 !important;
+}
+html[data-color-mode="light"]:not(.dark) .lp-adv-badge {
+  background: rgba(3, 105, 161, 0.10) !important;
+}
+
+:root {
     --lp-dock-bottom: 8px;
   }
 }
@@ -1640,7 +1683,21 @@ dialog.guide-dialog::backdrop {
 
 /* Mobile Landscape Ergonomics (<= 520px height): move tabs into header & keep split dock left-aligned */
 @media (max-height: 520px) and (orientation: landscape) {
-  :root {
+  html[data-color-mode="light"]:not(.dark) .lp-term-chip,
+html[data-color-mode="light"]:not(.dark) .lp-adv-badge,
+html[data-color-mode="light"]:not(.dark) .lp-mission-pill {
+  color: #075985 !important;
+  border-color: rgba(3, 105, 161, 0.45) !important;
+}
+html[data-color-mode="light"]:not(.dark) .lp-term-chip {
+  background: transparent !important;
+  border-bottom-color: #0369a1 !important;
+}
+html[data-color-mode="light"]:not(.dark) .lp-adv-badge {
+  background: rgba(3, 105, 161, 0.10) !important;
+}
+
+:root {
     --lp-dock-bottom: 8px;
     --gg-header-height: 44px;
   }
@@ -1719,4 +1776,260 @@ dialog.guide-dialog::backdrop {
   body.lp-split-active #lpControlDock {
     max-width: 50vw;
   }
+}
+
+/* ==========================================================================
+   Golden UX Rollout (v34): Progressive Disclosure, Glossary Popover,
+   Mission Solve Lock & Mobile 3-Zone Half-Screen Bottom Sheet
+   ========================================================================== */
+.lp-show-all-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0.36rem 0.65rem;
+  margin-bottom: 0.55rem;
+  border-radius: 0.7rem;
+  background: rgba(148, 163, 184, 0.10);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  font-size: 0.80rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lp-show-all-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: #0369a1;
+}
+.lp-glossary-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 0.6rem;
+}
+.lp-term-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 1.5px dashed #38bdf8;
+  background: transparent;
+  color: #7dd3fc;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+html[data-color-mode="light"]:not(.dark) .lp-term-chip {
+  border-bottom-color: #0369a1;
+  color: #0369a1;
+}
+.lp-advanced-details > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  cursor: pointer;
+  user-select: none;
+}
+.lp-advanced-details > summary::-webkit-details-marker {
+  display: none;
+}
+.lp-adv-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 1px 7px;
+  border-radius: 9999px;
+  background: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+  font-size: 0.68rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.lp-adv-badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #38bdf8;
+}
+.lp-adv-badge[hidden],
+.lp-term-popover[hidden],
+.lp-mission-hint[hidden],
+.lp-mission-explain[hidden] {
+  display: none !important;
+}
+.lp-term-popover {
+  position: fixed;
+  z-index: 95;
+  width: min(286px, calc(100vw - 24px));
+  padding: 0.65rem 0.78rem;
+  border-radius: 0.85rem;
+  background: rgba(255, 255, 255, 0.98);
+  border: 1px solid rgba(2, 132, 199, 0.48);
+  box-shadow: 0 14px 34px -10px rgba(15, 23, 42, 0.32);
+  color: #0f172a;
+  font-family: 'Sarabun', 'Kanit', sans-serif;
+  font-size: 0.77rem;
+  line-height: 1.68;
+}
+html.dark .lp-term-popover,
+html[data-color-mode="dark"] .lp-term-popover {
+  background: rgba(9, 17, 30, 0.98);
+  border-color: rgba(56, 189, 248, 0.48);
+  color: #f1f5f9;
+  box-shadow: 0 16px 38px -10px rgba(0, 0, 0, 0.65);
+}
+.lp-term-popover strong {
+  display: block;
+  margin-bottom: 0.28rem;
+  color: #0369a1;
+  font-family: 'Kanit', 'Sarabun', sans-serif;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+html.dark .lp-term-popover strong,
+html[data-color-mode="dark"] .lp-term-popover strong {
+  color: #7dd3fc;
+}
+.lp-term-popover p {
+  margin: 0;
+  line-height: 1.68;
+}
+.lp-mission-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.lp-mission-hint,
+.lp-mission-explain {
+  margin-top: 6px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  font-size: 0.74rem;
+  line-height: 1.55;
+}
+.lp-mini-btn:disabled {
+  opacity: 0.46;
+  cursor: not-allowed;
+}
+.lp-charts-sheet-btn {
+  margin-top: 0.5rem;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+  font-family: 'Sarabun', 'Kanit', sans-serif;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+@media (min-width: 1024px) {
+  .lp-charts-sheet-btn,
+  .lp-quick-toggle-btn {
+    display: none !important;
+  }
+}
+@media (max-width: 1023px) and (min-height: 541px) {
+  .lp-quick-toggle-btn {
+    appearance: none;
+    min-height: 32px;
+    padding: 0 10px;
+    border-radius: 9999px;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    background: rgba(56, 189, 248, 0.16);
+    color: #7dd3fc;
+    font-family: 'Sarabun', 'Kanit', sans-serif;
+    font-size: 0.72rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  html[data-color-mode="light"]:not(.dark) .lp-quick-toggle-btn {
+    color: #0369a1;
+    background: rgba(2, 132, 199, 0.12);
+  }
+  #controlPanel.gg-aurora-sidebar {
+    position: fixed !important;
+    top: auto !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: 48dvh !important;
+    z-index: 75 !important;
+    transform: translateY(110%) !important;
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+  }
+  #controlPanel.gg-aurora-sidebar.is-open {
+    transform: translateY(var(--sheet-drag-y, 0px)) !important;
+  }
+  #controlPanel.gg-aurora-sidebar.is-dragging-sheet {
+    transition: none !important;
+  }
+  #controlPanel.gg-aurora-sidebar .gg-sidebar-header {
+    touch-action: none;
+    cursor: grab;
+  }
+  #controlPanel.gg-aurora-sidebar .gg-collapse-tab {
+    display: none !important;
+  }
+  #controlPanel.gg-aurora-sidebar .gg-aurora-surface {
+    border-radius: 1.25rem 1.25rem 0 0 !important;
+    max-height: 48dvh !important;
+    height: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    border-bottom: 0 !important;
+    background: #f8fafc !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  html.dark #controlPanel.gg-aurora-sidebar .gg-aurora-surface,
+  html[data-color-mode="dark"] #controlPanel.gg-aurora-sidebar .gg-aurora-surface {
+    background: #0a1220 !important;
+  }
+  #controlPanel.gg-aurora-sidebar .gg-aurora-surface::before {
+    content: '';
+    display: block;
+    width: 42px;
+    height: 4px;
+    margin: 8px auto 3px;
+    border-radius: 9999px;
+    background: rgba(148, 163, 184, 0.58);
+    flex-shrink: 0;
+  }
+  #controlPanel.gg-aurora-sidebar .gg-sidebar-body {
+    max-height: calc(48dvh - 52px) !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+  #ggSidebarBackdrop.is-visible {
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    pointer-events: none !important;
+  }
+}
+
+/* Final Launch Light Mode WCAG >= 4.5:1 guard for .lp-adv-badge */
+html[data-color-mode="light"]:not(.dark) .lp-adv-badge {
+  background: rgba(224, 242, 254, 0.96) !important;
+  color: #075985 !important;
+  border-color: rgba(3, 105, 161, 0.55) !important;
+}
+html[data-color-mode="light"]:not(.dark) .lp-adv-badge::before {
+  background: #0369a1 !important;
 }

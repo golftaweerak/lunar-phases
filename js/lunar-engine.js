@@ -845,6 +845,7 @@ export function computeTidalState({
  */
 export function computeDailyTideCurve({
   elongationDeg = 0,
+  localTimeHours = 0,
   distanceKm = MEAN_DISTANCE_KM,
   samples = 96
 } = {}) {
@@ -860,7 +861,7 @@ export function computeDailyTideCurve({
   const pts = [];
   for (let i = 0; i <= count; i += 1) {
     const hour = (i / count) * LUNAR_DAY_HOURS;
-    const psiAtT = wrap360(elongationDeg + hour * moonDriftDegPerHr);
+    const psiAtT = wrap360(elongationDeg + (hour - localTimeHours) * moonDriftDegPerHr);
     const obsRad = d2r(wrap360((hour - 12) * 15));
     const psiRad = d2r(psiAtT);
     const heightRel = fMoon * Math.cos(2 * (obsRad - psiRad)) + fSun * Math.cos(2 * obsRad);

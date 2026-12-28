@@ -1,9 +1,40 @@
 /**
- * Lunar Phases & Eclipses — Interactive Checklist Missions & IPST/POSN Problems
+ * Lunar Phases & Eclipses — Interactive Checklist Missions & Standard Problems
  * Strict hygiene: every plainTitle is free of raw `$` or `\text{}` LaTeX leaks.
  */
 
-import { PERIGEE_KM, APOGEE_KM, MEAN_DISTANCE_KM } from './lunar-engine.js?v=28';
+import { PERIGEE_KM, APOGEE_KM, MEAN_DISTANCE_KM } from './lunar-engine.js?v=35';
+
+export const GLOSSARY_TERMS = {
+  SynodicMonth: {
+    titleTh: 'Synodic Month — เดือนจันทรคติ (29.53 วัน)',
+    bodyTh: 'ช่วงเวลาที่ดวงจันทร์กลับมาอยู่ตำแหน่งดิถีเดิมเทียบกับดวงอาทิตย์ เช่น จากจันทร์เพ็ญถึงจันทร์เพ็ญถัดไป ใช้กำหนดปฏิทินข้างขึ้น–ข้างแรม'
+  },
+  SiderealMonth: {
+    titleTh: 'Sidereal Month — เดือนดาราคติ (27.32 วัน)',
+    bodyTh: 'คาบเวลาจริงที่ดวงจันทร์โคจรรอบโลกครบ 360° เทียบกับดาวฤกษ์พื้นหลัง สั้นกว่าเดือนจันทรคติราว 2.21 วันเพราะโลกโคจรรอบดวงอาทิตย์ไปพร้อมกัน'
+  },
+  Elongation: {
+    titleTh: 'Elongation (ψ) — มุมห่างเชิงมุม',
+    bodyTh: 'มุมระหว่างดวงจันทร์กับดวงอาทิตย์เมื่อมองจากโลก (0° = จันทร์ดับ, 90° = ขึ้น 8 ค่ำ, 180° = จันทร์เพ็ญ, 270° = แรม 8 ค่ำ) กำหนดสัดส่วนสว่าง k = (1 − cos ψ)/2'
+  },
+  LineOfNodes: {
+    titleTh: 'Line of Nodes — แนวโหนดขึ้น–ลง',
+    bodyTh: 'เส้นตรงที่เกิดจากการตัดกันระหว่างระนาบวงโคจรดวงจันทร์ (เอียง 5.145°) กับระนาบสุริยวิถี อุปราคาจะเกิดเฉพาะเมื่อจันทร์ดับหรือเพ็ญใกล้แนวนี้'
+  },
+  UmbraPenumbra: {
+    titleTh: 'Umbra / Penumbra — เงามืดและเงามัว',
+    bodyTh: 'Umbra คือกรวยเงาที่แสงอาทิตย์ถูกบดบังทั้งหมด ทำให้เกิดอุปราคาเต็มดวง ส่วน Penumbra คือบริเวณที่แสงถูกบังบางส่วน ทำให้เกิดอุปราคาบางส่วนหรือเงามัว'
+  },
+  Saros: {
+    titleTh: 'Saros — วัฏจักรซารอส',
+    bodyTh: 'วัฏจักรการเกิดอุปราคาที่คล้ายคลึงกันซ้ำทุกประมาณ 18 ปี 11 วัน 8 ชั่วโมง (6,585.3 วัน) จากการประสานกันของเดือนจันทรคติ เดือนดราโคนิก และเดือนอะนอมาลิสติก'
+  }
+};
+
+export function canUnlockMissionSolve({ attempts = 0, hintViewed = false } = {}) {
+  return Number(attempts) >= 1 || Boolean(hintViewed);
+}
 
 export const LUNAR_MISSIONS = [
   {
@@ -11,6 +42,9 @@ export const LUNAR_MISSIONS = [
     level: 1,
     plainTitle: 'ระดับ 1: ตั้งดิถีขึ้น 8 ค่ำ ให้ผ่านเมอริเดียน 18:00 น.',
     desc: 'ปรับมุมห่าง ψ เข้าใกล้ 90° (สว่าง 50% ข้างขึ้น) และตั้งเวลาท้องถิ่นให้ดวงจันทร์อยู่ใกล้เมอริเดียนทิศใต้/เหนือ',
+    hintTh: 'เลื่อนมุมห่าง ψ ไปที่ 90° และตั้งเวลาท้องถิ่นเป็น 18:00 น.',
+    solveExplanationTh: 'ขึ้น 8 ค่ำเกิดที่ ψ = 90° (สว่าง k = 50%) และดวงจันทร์จะผ่านจุดสูงสุดเมอริเดียนเวลาประมาณ 18:00 น.',
+    solvePatch: { elongationDeg: 90, localTimeHours: 18, useTilt: true, nodeAngleDeg: 60, distanceKm: MEAN_DISTANCE_KM },
     presetState: { elongationDeg: 45, localTimeHours: 19.5, useTilt: true, nodeAngleDeg: 60, distanceKm: MEAN_DISTANCE_KM },
     evaluate(state, solved) {
       const psiOk = Math.abs(solved.elongationDeg - 90) <= 6;
@@ -29,6 +63,9 @@ export const LUNAR_MISSIONS = [
     level: 2,
     plainTitle: 'ระดับ 2: สร้างสุริยุปราคาเต็มดวง (ใกล้โลกที่สุด)',
     desc: 'จัดดวงจันทร์ให้อยู่ตรงจันทร์ดับ (ψ ≈ 0°) บนแนวโหนด (β ≈ 0°) และปรับระยะห่างใกล้ Perigee เพื่อให้เงามืดแตะผิวโลก',
+    hintTh: 'ตั้ง ψ = 0°, มุมแนวโหนด Ω = 0° และกดปุ่มใกล้สุด (Perigee)',
+    solveExplanationTh: 'เมื่อจันทร์ดับตรงแนวโหนดที่ระยะใกล้โลกสุด (Perigee) ปลายกรวยเงามืดยาวถึงผิวโลกและขนาดปรากฏดวงจันทร์ใหญ่กว่าดวงอาทิตย์ จึงเกิดสุริยุปราคาเต็มดวง',
+    solvePatch: { elongationDeg: 0, localTimeHours: 12, useTilt: true, nodeAngleDeg: 0, perigeeAngleDeg: 0, orbitShape: 'exaggerated', distanceKm: PERIGEE_KM, enableNodePlane: true },
     presetState: { elongationDeg: 18, localTimeHours: 12, useTilt: true, nodeAngleDeg: 35, perigeeAngleDeg: 0, orbitShape: 'exaggerated', distanceKm: MEAN_DISTANCE_KM, enableNodePlane: true },
     evaluate(state, solved) {
       const newOk = solved.elongationDeg <= 4 || solved.elongationDeg >= 356;
@@ -49,6 +86,9 @@ export const LUNAR_MISSIONS = [
     level: 3,
     plainTitle: 'ระดับ 3: เปรียบเทียบสุริยุปราคาวงแหวน (ไกลโลกที่สุด)',
     desc: 'คงตำแหน่งจันทร์ดับและแนวโหนดไว้ แต่เลื่อนระยะดวงจันทร์ไปใกล้ Apogee (406,700 km) เพื่อสังเกตวงแหวนไฟ',
+    hintTh: 'คง ψ = 0° และ Ω = 0° แล้วกดปุ่มไกลสุด (Apogee) หรือเลื่อนระยะห่าง > 390,000 km',
+    solveExplanationTh: 'ที่ระยะไกลโลกสุด (Apogee) ขนาดปรากฏดวงจันทร์เล็กกว่าดวงอาทิตย์และปลายกรวยเงามืดสั้นกว่าผิวโลก จึงเห็นขอบดวงอาทิตย์เป็นวงแหวน',
+    solvePatch: { elongationDeg: 0, localTimeHours: 12, useTilt: true, nodeAngleDeg: 0, perigeeAngleDeg: 180, orbitShape: 'exaggerated', distanceKm: APOGEE_KM, enableNodePlane: true },
     presetState: { elongationDeg: 0, localTimeHours: 12, useTilt: true, nodeAngleDeg: 0, perigeeAngleDeg: 0, orbitShape: 'exaggerated', distanceKm: PERIGEE_KM, enableNodePlane: true },
     evaluate(state, solved) {
       const distOk = solved.distanceKm >= 390000;
@@ -67,6 +107,9 @@ export const LUNAR_MISSIONS = [
     level: 4,
     plainTitle: 'ระดับ 4: สร้างจันทรุปราคาเต็มดวง (พระจันทร์สีแดงอิฐ)',
     desc: 'จัดตำแหน่งจันทร์เพ็ญ (ψ ≈ 180°) ให้ตรงแนวโหนด (Ω ≈ 0° หรือ 180°) เพื่อพาดวงจันทร์เข้าไปในกรวยเงามืดของโลกทั้งดวง',
+    hintTh: 'ตั้ง ψ = 180° และเลื่อนมุมแนวโหนด Ω ไปที่ 0° หรือ 180°',
+    solveExplanationTh: 'ในวันจันทร์เพ็ญใกล้แนวโหนด ดวงจันทร์โคจรเข้าสู่กรวยเงามืดของโลกทั้งหมด และแสงสีแดงที่หักเหผ่านบรรยากาศโลกทำให้เห็นเป็นสีแดงอิฐ',
+    solvePatch: { elongationDeg: 180, localTimeHours: 0, useTilt: true, nodeAngleDeg: 0, distanceKm: MEAN_DISTANCE_KM, enableNodePlane: true },
     presetState: { elongationDeg: 180, localTimeHours: 0, useTilt: true, nodeAngleDeg: 75, distanceKm: MEAN_DISTANCE_KM, enableNodePlane: true },
     evaluate(state, solved) {
       const fullOk = Math.abs(solved.elongationDeg - 180) <= 3;
@@ -84,7 +127,10 @@ export const LUNAR_MISSIONS = [
     id: 'mission-king-tide',
     level: 5,
     plainTitle: 'ระดับ 5: สำรวจน้ำเกิดสูงสุดใกล้โลก (King Tide)',
-    desc: 'เปิดชั้นน้ำขึ้น–น้ำลง เลื่อนดวงจันทร์มาตรงแนวเดียวกับโลกและดวงอาทิตย์ (จันทร์ดับหรือจันทร์เพ็ญ) ที่จุดใกล้โลกที่สุด (Perigee)',
+    desc: 'เปิดสวิตช์น้ำขึ้น–น้ำลง เลื่อนดวงจันทร์มาตรงแนวเดียวกับโลกและดวงอาทิตย์ (จันทร์ดับหรือจันทร์เพ็ญ) ที่จุดใกล้โลกที่สุด (Perigee)',
+    hintTh: 'เปิดสวิตช์น้ำขึ้น–น้ำลง ตั้ง ψ = 180° (หรือ 0°) และปรับระยะใกล้ Perigee',
+    solveExplanationTh: 'เมื่อแรงไทดัลของดวงจันทร์และดวงอาทิตย์เสริมกันตามแนวตรงและดวงจันทร์อยู่ใกล้โลกสุด (Perigee) แรงไทดัลแปรผัน 1/d³ จึงเกิดน้ำเกิดสูงสุด (King Tide)',
+    solvePatch: { elongationDeg: 180, localTimeHours: 0, useTilt: true, nodeAngleDeg: 55, perigeeAngleDeg: 180, orbitShape: 'exaggerated', distanceKm: PERIGEE_KM, enableTidalBulge: true },
     presetState: { elongationDeg: 110, localTimeHours: 18, useTilt: true, nodeAngleDeg: 55, perigeeAngleDeg: 180, orbitShape: 'exaggerated', enableTidalBulge: true },
     evaluate(state, solved) {
       const bulgeOn = Boolean(state.layers && state.layers.tidalBulge);
@@ -92,7 +138,7 @@ export const LUNAR_MISSIONS = [
       const distOk = solved.distanceKm <= 368000;
       const isKing = solved.tides && solved.tides.tideType === 'king';
       const checks = [
-        { label: 'เปิดชั้นน้ำขึ้น–น้ำลง', met: bulgeOn, detail: bulgeOn ? 'เปิดอยู่' : 'ปิดอยู่' },
+        { label: 'เปิดสวิตช์น้ำขึ้น–น้ำลง', met: bulgeOn, detail: bulgeOn ? 'เปิดอยู่' : 'ปิดอยู่' },
         { label: 'จันทร์ดับหรือจันทร์เพ็ญ (แนวเดียวกัน)', met: aligned, detail: `${solved.elongationDeg.toFixed(0)}°` },
         { label: 'ระยะใกล้โลก (Perigee ≤ 368,000 km)', met: distOk, detail: `${Math.round(solved.distanceKm).toLocaleString('en-US')} km` },
         { label: 'เกิดน้ำเกิดสูงสุด (King Tide)', met: isKing, detail: solved.tides?.tideTypeTh || '-' }
@@ -159,14 +205,14 @@ export const LUNAR_PROBLEMS = [
     plainTitle: 'ความต่างคาบดาราคติ vs คาบดิถี',
     prompt: 'เหตุใดคาบดิถี ($29.53$ วัน) จึงยาวกว่าคาบดาราคติ ($27.32$ วัน) ประมาณ $2.21$ วัน?',
     choices: [
-      'เพราะโลกโคจรรอบดวงอาทิตย์ไปทางเดียวกันประมาณ $27^\\circ$ ระหว่างเดือน',
+      'เพราะโลกโคจรรอบดวงอาทิตย์ไปทางเดียวกันประมาณ $29.1^\\circ$ ระหว่างเดือน',
       'เพราะดวงจันทร์ชะลอความเร็วลงเมื่อใกล้จันทร์เพ็ญ',
       'เพราะความโน้มถ่วงของดวงอาทิตย์ดันโลกให้ถอยหลัง',
       'เพราะแกนโลกเอียง $23.5^\\circ$'
     ],
     correctIdx: 0,
     explanation: 'เมื่อดวงจันทร์โคจรครบรอบ $360^\\circ$ เทียบดาวฤกษ์ใน $27.32$ วัน โลกได้เคลื่อนที่ไปตามวงโคจรแล้ว ดวงจันทร์จึงต้องโคจรเพิ่มอีกราว $27^\\circ$ ($2.21$ วัน) เพื่อกลับเข้าแนวเดิมกับดวงอาทิตย์',
-    simState: { elongationDeg: 27, localTimeHours: 15, useTilt: true, nodeAngleDeg: 45, showSiderealCompare: true, distanceKm: MEAN_DISTANCE_KM }
+    simState: { elongationDeg: 29.1, localTimeHours: 15, useTilt: true, nodeAngleDeg: 45, showSiderealCompare: true, distanceKm: MEAN_DISTANCE_KM }
   },
   {
     id: 'prob-tidal',

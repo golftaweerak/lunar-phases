@@ -10,17 +10,12 @@
   <title>ดิถีดวงจันทร์และอุปราคา — Lunar Phases &amp; Eclipses Lab</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700&family=Sarabun:wght@400;500;600;700&display=swap"
-    rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css"
     integrity="sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG" crossorigin="anonymous">
   <link rel="preload" as="image" href="./assets/moon-texture.jpg">
   <link rel="stylesheet" href="./share/aurora-shell.css?v=10">
-  <link rel="stylesheet" href="./styles/main.css?v=28">
+  <link rel="stylesheet" href="./styles/main.css?v=35">
 </head>
 
 <body class="lp-immersive-tab">
@@ -102,6 +97,15 @@
         </svg>
       </button>
 
+      <button type="button" class="gg-icon-btn" id="ggFullscreenBtn" aria-label="ขยายเต็มจอ" aria-pressed="false" title="ขยายเต็มจอ (F)">
+        <svg class="gg-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 3H5a2 2 0 0 0-2 2v3"></path>
+          <path d="M21 8V5a2 2 0 0 0-2-2h-3"></path>
+          <path d="M3 16v3a2 2 0 0 0 2 2h3"></path>
+          <path d="M16 21h3a2 2 0 0 0 2-2v-3"></path>
+        </svg>
+      </button>
+
       <button type="button" class="gg-icon-btn" id="openGuideBtn" aria-label="เปิดคู่มือและสูตรดาราศาสตร์"
         data-tooltip="คู่มือและสรุปสูตร" data-tooltip-pos="bottom">
         <svg class="gg-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -128,6 +132,18 @@
         </button>
       </div>
       <div class="gg-sidebar-body" id="lpSidebarBody">
+        <label class="lp-show-all-row" for="chkShowAllParams">
+          <span>เปิดทุกตัวแปร</span>
+          <input type="checkbox" id="chkShowAllParams">
+        </label>
+        <div class="lp-glossary-row" role="group" aria-label="คลังคำศัพท์ดาราศาสตร์">
+          <button type="button" class="lp-term-chip" data-term="SynodicMonth" aria-expanded="false">Synodic</button>
+          <button type="button" class="lp-term-chip" data-term="SiderealMonth" aria-expanded="false">Sidereal</button>
+          <button type="button" class="lp-term-chip" data-term="Elongation" aria-expanded="false">ψ</button>
+          <button type="button" class="lp-term-chip" data-term="LineOfNodes" aria-expanded="false">Line of Nodes</button>
+          <button type="button" class="lp-term-chip" data-term="UmbraPenumbra" aria-expanded="false">Umbra/Penumbra</button>
+          <button type="button" class="lp-term-chip" data-term="Saros" aria-expanded="false">Saros</button>
+        </div>
         <!-- Quick Presets -->
         <div class="gg-rpg-card lp-card">
           <h3 class="lp-card-title">เลือกดูเหตุการณ์สำคัญ</h3>
@@ -174,9 +190,13 @@
           </div>
         </div>
 
-        <!-- Eclipse & Orbital Nodes Card -->
-        <div class="gg-rpg-card lp-card">
-          <h3 class="lp-card-title">ระนาบโหนดและระยะวงโคจร</h3>
+        <!-- Eclipse & Orbital Nodes Card (Progressive Disclosure) -->
+        <details class="gg-rpg-card lp-card lp-details lp-advanced-details" data-adv-group="nodes">
+          <summary class="lp-details-summary">
+            <span>+ ปัจจัยเพิ่มเติม (ระนาบโหนด &amp; ระยะวงโคจร)</span>
+            <span class="lp-adv-badge" hidden>ปรับแล้ว 0</span>
+          </summary>
+          <div class="lp-details-body">
 
           <label class="lp-switch-row" for="chkOrbitTilt">
             <span>ระนาบวงโคจรเอียง 5.145°</span>
@@ -216,13 +236,14 @@
               <button type="button" class="lp-mini-btn" data-orbit-snap="apogee">ไกลสุด (Apogee)</button>
             </div>
           </div>
-        </div>
+          </div>
+        </details>
 
         <!-- Collapsible Advanced Section (auto-collapsed on narrow mobile) -->
-        <details id="lpAdvancedDetails" class="gg-rpg-card lp-card lp-details" open>
+        <details id="lpAdvancedDetails" class="gg-rpg-card lp-card lp-details lp-advanced-details" data-adv-group="adv">
           <summary class="lp-details-summary">
             <span>การหมุนรอบตัวเอง &amp; ปฏิบัติการ</span>
-            <span class="lp-details-chev" aria-hidden="true">▸</span>
+            <span class="lp-adv-badge" hidden>ปรับแล้ว 0</span>
           </summary>
           <div class="lp-details-body">
             <label class="lp-switch-row" for="chkTidalLock">
@@ -331,6 +352,12 @@
             </div>
           </div>
           <div class="lp-checklist-list" id="lpChecklistList"></div>
+          <div class="lp-mission-hint" id="lpMissionHint" hidden></div>
+          <div class="lp-mission-explain" id="lpMissionExplain" hidden></div>
+          <div class="lp-mission-actions">
+            <button type="button" class="lp-mini-btn" id="lpMissionHintBtn">คำใบ้</button>
+            <button type="button" class="lp-mini-btn" id="lpMissionSolveBtn" disabled>เฉลยตั้งค่า</button>
+          </div>
         </div>
       </div>
 
@@ -378,6 +405,7 @@
             <span class="sr-only">รีเซ็ต</span>
           </button>
 
+          <button type="button" class="lp-dock-btn lp-quick-toggle-btn" id="lpQuickToggleBtn" aria-expanded="false" aria-controls="controlPanel">ปรับค่าทั้งหมด</button>
           <button type="button" class="lp-dock-btn lp-zoom-btn" id="lpZoomOutBtn" aria-label="ย่อมุมมอง">−</button>
           <button type="button" class="lp-dock-btn lp-zoom-btn" id="lpZoomInBtn" aria-label="ขยายมุมมอง">+</button>
         </div>
@@ -391,6 +419,7 @@
           <h1>กราฟความสว่าง (<span data-latex="k">k</span>) &amp; ละติจูดสุริยวิถีเทียบแนวโหนด</h1>
           <p>สังเกตช่วงเวลาที่เกิดสุริยุปราคาและจันทรุปราคา (Eclipse Season)
             เมื่อแนวจันทร์ดับหรือจันทร์เพ็ญตัดใกล้ระนาบโหนด</p>
+          <button type="button" class="lp-charts-sheet-btn" id="lpChartsSheetBtn" aria-controls="controlPanel">ปรับค่าทั้งหมด</button>
         </div>
         <div class="lp-chart-grid">
           <div class="gg-glass-card lp-chart-card">
@@ -430,7 +459,7 @@
             “ดูภาพจำลองของโจทย์นี้”</p>
         </div>
 
-        <h2 class="lp-section-title">ปฏิบัติการโต้ตอบ (5 ระดับ)</h2>
+        <h2 class="lp-section-title">ปฏิบัติการโต้ตอบ (5 ระดับ) <span class="lp-adv-badge" id="lpMissionProgress">ภารกิจสำเร็จ 0/5</span></h2>
         <div class="lp-mission-grid" id="lpMissionGrid"></div>
 
         <h2 class="lp-section-title">คลังแบบฝึกหัดและแนวคิดสำคัญ</h2>
@@ -531,14 +560,205 @@
     <kbd id="appTooltipKbd" class="app-tooltip-kbd" hidden></kbd>
   </div>
 
+  <div id="lpTermPopover" class="lp-term-popover" role="tooltip" hidden>
+    <strong id="lpTermPopoverTitle"></strong>
+    <p id="lpTermPopoverBody"></p>
+  </div>
+
   <script defer src="./share/tooltip.js?v=10"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"
     integrity="sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE"
     crossorigin="anonymous"></script>
   <script type="module">
     import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js?v=10';
-    import { initLunarPhasesApp } from './js/app.js?v=28';
+    import { initLunarPhasesApp } from './js/app.js?v=35';
+    import { GLOSSARY_TERMS, LUNAR_MISSIONS, canUnlockMissionSolve } from './js/missions.js?v=35';
     initLunarPhasesApp({ initAuroraSidebar, toggleColorMode });
+
+    // Golden UX v34: Progressive Disclosure, Mobile Bottom Sheet + Swipe-down,
+    // Mission Solve Lock & Offline Astronomy Glossary Popover
+    const SHOW_ALL_KEY = 'lp_show_all_params_v1';
+    const chkShowAll = document.getElementById('chkShowAllParams');
+    const advDetails = [...document.querySelectorAll('.lp-advanced-details')];
+    const applyShowAll = (on) => {
+      if (chkShowAll) chkShowAll.checked = on;
+      if (on) advDetails.forEach((d) => { d.open = true; });
+    };
+    let showAllOn = false;
+    try { showAllOn = localStorage.getItem(SHOW_ALL_KEY) === '1'; } catch { /* ignore */ }
+    applyShowAll(showAllOn);
+    chkShowAll?.addEventListener('change', () => {
+      showAllOn = Boolean(chkShowAll.checked);
+      try { localStorage.setItem(SHOW_ALL_KEY, showAllOn ? '1' : '0'); } catch { /* ignore */ }
+      if (!showAllOn) advDetails.forEach((d) => { d.open = false; });
+      applyShowAll(showAllOn);
+    });
+    const syncAdvBadges = () => {
+      const nodeChanged = [
+        ['chkOrbitTilt', (el) => !el.checked],
+        ['slNodeAngle', (el) => Math.abs(Number(el.value) - 45) > 0.5],
+        ['slMoonDist', (el) => Math.abs(Number(el.value) - 384400) > 600]
+      ].filter(([id, fn]) => { const el = document.getElementById(id); return el && fn(el); }).length;
+      const nb = document.querySelector('.lp-advanced-details[data-adv-group="nodes"] .lp-adv-badge');
+      if (nb) { nb.hidden = nodeChanged === 0; nb.textContent = `ปรับแล้ว ${nodeChanged}`; }
+      const advChanged = [
+        ['chkTidalLock', (el) => !el.checked],
+        ['chkShowSiderealCompare', (el) => el.checked]
+      ].filter(([id, fn]) => { const el = document.getElementById(id); return el && fn(el); }).length;
+      const ab = document.querySelector('.lp-advanced-details[data-adv-group="adv"] .lp-adv-badge');
+      if (ab) { ab.hidden = advChanged === 0; ab.textContent = `ปรับแล้ว ${advChanged}`; }
+    };
+    ['chkOrbitTilt', 'slNodeAngle', 'slMoonDist', 'chkTidalLock', 'chkShowSiderealCompare'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('input', syncAdvBadges);
+      document.getElementById(id)?.addEventListener('change', syncAdvBadges);
+    });
+    syncAdvBadges();
+
+    // Clear active preset highlight when sliders are manually moved
+    ['slElongation', 'lpAgeSlider', 'slLocalTime', 'slLatitude', 'slNodeAngle', 'slMoonDist'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('input', () => {
+        document.querySelectorAll('#lpPresetGrid [data-preset]').forEach((b) => b.classList.remove('is-active'));
+      });
+    });
+
+    // Mobile Bottom Sheet toggle + Charts sheet button + Swipe-down-to-close
+    const sbEl = document.getElementById('controlPanel');
+    const qToggleBtn = document.getElementById('lpQuickToggleBtn');
+    const chartsSheetBtn = document.getElementById('lpChartsSheetBtn');
+    const isSheetMode = () => window.innerWidth < 1024 && window.innerHeight > 540;
+    const toggleSheet = (open) => {
+      if (!sbEl) return;
+      if (open && !sbEl.classList.contains('is-open')) document.getElementById('ggSidebarToggleBtn')?.click();
+      else if (!open && sbEl.classList.contains('is-open')) document.getElementById('ggSidebarCloseBtn')?.click();
+      const isOpen = sbEl.classList.contains('is-open');
+      qToggleBtn?.setAttribute('aria-expanded', String(isOpen));
+      chartsSheetBtn?.setAttribute('aria-expanded', String(isOpen));
+    };
+    qToggleBtn?.addEventListener('click', () => toggleSheet(!sbEl?.classList.contains('is-open')));
+    chartsSheetBtn?.addEventListener('click', () => toggleSheet(true));
+    if (sbEl) {
+      new MutationObserver(() => {
+        const isOpen = sbEl.classList.contains('is-open');
+        qToggleBtn?.setAttribute('aria-expanded', String(isOpen));
+        chartsSheetBtn?.setAttribute('aria-expanded', String(isOpen));
+      }).observe(sbEl, { attributes: true, attributeFilter: ['class'] });
+      const handleEl = sbEl.querySelector('.gg-sidebar-header');
+      let startY = 0; let dragY = 0; let dragging = false;
+      handleEl?.addEventListener('pointerdown', (e) => {
+        if (!isSheetMode() || !sbEl.classList.contains('is-open') || e.target.closest('button')) return;
+        dragging = true; startY = e.clientY; dragY = 0;
+        sbEl.classList.add('is-dragging-sheet'); handleEl.setPointerCapture?.(e.pointerId);
+      });
+      handleEl?.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        dragY = Math.max(0, e.clientY - startY);
+        sbEl.style.setProperty('--sheet-drag-y', `${dragY}px`);
+      });
+      const endDrag = () => {
+        if (!dragging) return;
+        dragging = false; sbEl.classList.remove('is-dragging-sheet'); sbEl.style.removeProperty('--sheet-drag-y');
+        if (dragY > 64) toggleSheet(false);
+        dragY = 0;
+      };
+      handleEl?.addEventListener('pointerup', endDrag);
+      handleEl?.addEventListener('pointercancel', endDrag);
+    }
+
+    // Mission Solve Lock & Explanation
+    const mHintBtn = document.getElementById('lpMissionHintBtn');
+    const mSolveBtn = document.getElementById('lpMissionSolveBtn');
+    const mHintEl = document.getElementById('lpMissionHint');
+    const mExplainEl = document.getElementById('lpMissionExplain');
+    const mSelect = document.getElementById('lpMissionSelect');
+    let mAttempts = 0; let mHintViewed = false;
+    const syncMissionLock = () => {
+      if (!mSolveBtn) return;
+      const ok = canUnlockMissionSolve({ attempts: mAttempts, hintViewed: mHintViewed });
+      mSolveBtn.disabled = !ok;
+      mSolveBtn.title = ok ? 'ตั้งค่าและแสดงคำอธิบาย' : 'ลองปรับตัวแปรอย่างน้อย 1 ครั้ง หรือกดดูคำใบ้ก่อน';
+    };
+    const resetMissionLock = () => {
+      mAttempts = 0; mHintViewed = false;
+      if (mHintEl) mHintEl.hidden = true;
+      if (mExplainEl) mExplainEl.hidden = true;
+      syncMissionLock();
+    };
+    mSelect?.addEventListener('change', resetMissionLock);
+    ['slElongation', 'lpAgeSlider', 'slLocalTime', 'slLatitude', 'slNodeAngle', 'slMoonDist', 'chkOrbitTilt', 'chkTidalLock'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('input', () => { mAttempts += 1; syncMissionLock(); });
+      document.getElementById(id)?.addEventListener('change', () => { mAttempts += 1; syncMissionLock(); });
+    });
+    mHintBtn?.addEventListener('click', () => {
+      const m = LUNAR_MISSIONS.find((x) => x.id === mSelect?.value);
+      mHintViewed = true;
+      if (m && mHintEl) { mHintEl.textContent = m.hintTh || ''; mHintEl.hidden = false; }
+      syncMissionLock();
+    });
+    mSolveBtn?.addEventListener('click', () => {
+      if (!canUnlockMissionSolve({ attempts: mAttempts, hintViewed: mHintViewed })) return;
+      const m = LUNAR_MISSIONS.find((x) => x.id === mSelect?.value);
+      if (!m || !m.solvePatch) return;
+      const setVal = (id, v) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.value = String(v);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      if (m.solvePatch.enableTidalBulge) {
+        const chk = document.getElementById('chkLayerTidalBulge');
+        if (chk && !chk.checked) chk.click();
+      }
+      if ('elongationDeg' in m.solvePatch) setVal('slElongation', m.solvePatch.elongationDeg);
+      if ('localTimeHours' in m.solvePatch) setVal('slLocalTime', m.solvePatch.localTimeHours);
+      if ('nodeAngleDeg' in m.solvePatch) setVal('slNodeAngle', m.solvePatch.nodeAngleDeg);
+      if ('distanceKm' in m.solvePatch) setVal('slMoonDist', m.solvePatch.distanceKm);
+      if (mExplainEl && m.solveExplanationTh) {
+        mExplainEl.textContent = m.solveExplanationTh;
+        mExplainEl.hidden = false;
+      }
+      syncAdvBadges();
+    });
+    syncMissionLock();
+
+    // Offline Glossary Popover
+    const termPop = document.getElementById('lpTermPopover');
+    const termTitle = document.getElementById('lpTermPopoverTitle');
+    const termBody = document.getElementById('lpTermPopoverBody');
+    let pinnedBtn = null;
+    const hidePop = () => {
+      if (termPop) termPop.hidden = true;
+      document.querySelectorAll('[data-term]').forEach((el) => el.setAttribute('aria-expanded', 'false'));
+      pinnedBtn = null;
+    };
+    const showPop = (btn, pin = false) => {
+      const entry = GLOSSARY_TERMS[btn?.getAttribute('data-term')];
+      if (!entry || !termPop || !termTitle || !termBody) return;
+      termTitle.textContent = entry.titleTh;
+      termBody.textContent = entry.bodyTh;
+      termPop.hidden = false;
+      document.querySelectorAll('[data-term]').forEach((el) => el.setAttribute('aria-expanded', el === btn ? 'true' : 'false'));
+      const br = btn.getBoundingClientRect();
+      const pr = termPop.getBoundingClientRect();
+      const left = Math.max(12, Math.min(window.innerWidth - pr.width - 12, br.left + br.width / 2 - pr.width / 2));
+      const top = (br.bottom + pr.height + 12 <= window.innerHeight) ? br.bottom + 8 : Math.max(12, br.top - pr.height - 8);
+      termPop.style.left = `${Math.round(left)}px`;
+      termPop.style.top = `${Math.round(top)}px`;
+      if (pin) pinnedBtn = btn;
+    };
+    document.querySelectorAll('[data-term]').forEach((btn) => {
+      btn.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && !pinnedBtn) showPop(btn, false); });
+      btn.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !pinnedBtn) hidePop(); });
+      btn.addEventListener('focus', () => { if (!pinnedBtn) showPop(btn, false); });
+      btn.addEventListener('blur', () => { if (!pinnedBtn) hidePop(); });
+      btn.addEventListener('click', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        if (pinnedBtn === btn) hidePop(); else showPop(btn, true);
+      });
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (termPop && !termPop.hidden && !termPop.contains(e.target) && !e.target.closest('[data-term]')) hidePop();
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && termPop && !termPop.hidden) hidePop(); });
   </script>
 </body>
 
