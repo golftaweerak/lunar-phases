@@ -18,12 +18,12 @@ import {
   computeMonthlyCurve,
   computeDailyTideCurve,
   getDefaultLayerVisibility
-} from './lunar-engine.js?v=36';
-import { CAMERA_PRESETS } from './projection3d.js?v=36';
-import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js?v=36';
-import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js?v=36';
-import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js?v=36';
-import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js?v=36';
+} from './lunar-engine.js?v=37';
+import { CAMERA_PRESETS } from './projection3d.js?v=37';
+import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js?v=37';
+import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js?v=37';
+import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js?v=37';
+import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js?v=37';
 import { loadWorldGeoData } from '../share/realworld/cartography-engine.js?v=10';
 import { disposeAstroBodies3D } from '../share/realworld/astro-bodies-3d.js?v=10';
 
