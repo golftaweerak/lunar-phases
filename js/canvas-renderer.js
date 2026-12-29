@@ -32,7 +32,7 @@ import {
   computeTidalEllipsoidAxes,
   computeTrueScaleGeometry,
   REAL_ORBIT_E
-} from './lunar-engine.js?v=39';
+} from './lunar-engine.js?v=40';
 import {
   createProjector,
   drawLine3D,
@@ -46,8 +46,8 @@ import {
   measureCleanLabel,
   labelCollisionGuard,
   sampleCircle3D
-} from './projection3d.js?v=39';
-import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=39';
+} from './projection3d.js?v=40';
+import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=40';
 import { getGeoData, bakePhysicalEarthTextures } from '../share/realworld/cartography-engine.js?v=10';
 import { renderLunarOrbit3D, renderLunarCloseUp3D } from '../share/realworld/astro-bodies-3d.js?v=10';
 
@@ -256,7 +256,7 @@ function drawHalfLitSphere3D(ctx, proj, center, radiusPx, {
   minScreenRadius = 8
 } = {}) {
   const p = proj.project(center.x, center.y, center.z);
-  const r = Math.max(minScreenRadius, radiusPx * p.k);
+  const r = Math.max(minScreenRadius, radiusPx * p.k * (proj.scale ?? 1));
 
   // Transform parallel sun direction (+1, 0, 0) into camera space
   const tOrigin = proj.transform(0, 0, 0);
@@ -957,7 +957,7 @@ function drawTidalEllipsoidBack(ctx, proj, earthR, solved, isDark) {
     const dScr = Math.hypot(sp.sx - pCenter.sx, sp.sy - pCenter.sy);
     if (dScr > maxScreenR) maxScreenR = dScr;
   }
-  const earthScreenR = Math.max(4, earthR * pCenter.k);
+  const earthScreenR = Math.max(4, earthR * pCenter.k * (proj.scale ?? 1));
   const gradOuterR = Math.max(earthScreenR + 6, maxScreenR * 1.06);
 
   const tracePoly = (arr) => {
@@ -1044,7 +1044,7 @@ function drawTidalEllipsoidFront(ctx, proj, earthR, solved, isDark, isTrueScale 
     const dScr = Math.hypot(sp.sx - pCenter.sx, sp.sy - pCenter.sy);
     if (dScr > maxScreenR) maxScreenR = dScr;
   }
-  const earthScreenR = Math.max(4, earthR * pCenter.k);
+  const earthScreenR = Math.max(4, earthR * pCenter.k * (proj.scale ?? 1));
   const gradOuterR = Math.max(earthScreenR + 4, maxScreenR);
 
   ctx.save();
@@ -2404,11 +2404,7 @@ function renderOrbitScene(ctx, width, height, state, solved, camera, layoutOpts,
 
   if (canTry3D) {
     const earthConeRes = computeEarthUmbraVisualLength(orbitR, earthR);
-    const moonDist3D = Math.hypot(moonPos.x, moonPos.z);
-    const moonConeRes = computeMoonShadowConeAtPhase(solved.distanceKm, solved.elongationDeg, moonDist3D, earthR);
-    const maxMoonUmbra = (moonPos.x > earthR && Math.abs(moonPos.z) < earthR * 1.15 && solved.eclipse.kind === 'solar-total')
-      ? Math.max(moonR * 1.2, moonPos.x - earthR * 0.88)
-      : Math.min(moonConeRes.umbraLen, orbitR * 1.1);
+    const moonConeRes = computeMoonShadowConeAtPhase(solved.distanceKm, solved.elongationDeg, orbitR, earthR);
     const tidalAxes3D = (state.layers.tidalBulge && !isTrueScale)
       ? computeTidalEllipsoidAxes(solved.elongationDeg, solved.distanceKm, earthR)
       : null;
@@ -2439,8 +2435,18 @@ function renderOrbitScene(ctx, width, height, state, solved, camera, layoutOpts,
       showShadowCones: Boolean(state.layers.sunShadow && !isTrueScale),
       earthUmbraRAtOrbit: earthConeRes.umbraRadiusAtOrbit,
       earthPenumbraRAtOrbit: earthConeRes.penumbraRadiusAtOrbit,
-      earthCone: { umbraLen: Math.min(earthConeRes.umbraLen, orbitR * 2.2), penLen: orbitR * 1.4, penEndR: earthR * 1.65 },
-      moonCone: { umbraLen: maxMoonUmbra, penLen: Math.min(moonConeRes.penumbraLen, orbitR * 1.1), penEndR: moonR * 1.75 }
+      earthCone: {
+        umbraLen: earthConeRes.umbraLen,
+        umbraEndR: 0,
+        penLen: earthConeRes.penumbraLen,
+        penEndR: earthConeRes.penumbraEndR
+      },
+      moonCone: {
+        umbraLen: moonConeRes.umbraLen,
+        umbraEndR: 0,
+        penLen: moonConeRes.penumbraLen,
+        penEndR: moonR * 2.0
+      }
     });
     if (res3D.rendered) {
       webglUsed = true;
@@ -2458,7 +2464,7 @@ function renderOrbitScene(ctx, width, height, state, solved, camera, layoutOpts,
         const umbPts = sampleCircle3D(ringCenter, earthConeRes.umbraRadiusAtOrbit, ringNormal, 48);
         drawPolyline3D(ctx, proj, umbPts, isDark ? 'rgba(248, 113, 113, 0.72)' : 'rgba(220, 38, 38, 0.65)', 1.4, { closed: true, dash: [4, 3] });
         if (!moonConeRes.reachesEarthSurface && moonPos.x > earthR && Math.abs(moonPos.z) < orbitR * 0.35) {
-          const tipPt = { x: moonPos.x - maxMoonUmbra, y: moonPos.y, z: moonPos.z };
+          const tipPt = { x: moonPos.x - moonConeRes.umbraLen, y: moonPos.y, z: moonPos.z };
           const earthPt = { x: earthR, y: moonPos.y, z: moonPos.z };
           if (tipPt.x > earthPt.x) {
             drawLine3D(ctx, proj, tipPt, earthPt, isDark ? 'rgba(251, 191, 36, 0.52)' : 'rgba(217, 119, 6, 0.48)', 1.25, [3, 3]);

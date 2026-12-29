@@ -1,10 +1,5 @@
 const CACHE_PREFIX = 'lunar-phases-';
-const CACHE_NAME = 'lunar-phases-v39';
-const KATEX_CDN_PREFIX = 'https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/';
-const KATEX_PRECACHE = [
-  `${KATEX_CDN_PREFIX}katex.min.css`,
-  `${KATEX_CDN_PREFIX}katex.min.js`
-];
+const CACHE_NAME = 'lunar-phases-v40';
 
 const PRECACHE_URLS = [
   './',
@@ -60,12 +55,6 @@ self.addEventListener('install', (event) => {
           await cache.put(u, res);
         })
       );
-      await Promise.allSettled(
-        KATEX_PRECACHE.map(async (url) => {
-          const res = await fetch(url, { mode: 'cors' });
-          if (isCacheable(res)) await cache.put(url, res);
-        })
-      );
     })
   );
   self.skipWaiting();
@@ -88,25 +77,6 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-
-  // Cache-first for KaTeX 0.19.1 CSS/JS/woff2 fonts for offline math rendering
-  if (url.href.startsWith(KATEX_CDN_PREFIX)) {
-    event.respondWith(
-      matchCurrentCache(req, { ignoreSearch: true }).then((cached) => {
-        if (cached) return cached;
-        return fetch(req).then((res) => {
-          if (isCacheable(res)) {
-            const copy = res.clone();
-            event.waitUntil(
-              caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {})
-            );
-          }
-          return res;
-        });
-      })
-    );
-    return;
-  }
 
   if (url.origin !== self.location.origin) return;
 

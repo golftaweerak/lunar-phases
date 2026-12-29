@@ -391,9 +391,10 @@ test('index.html enforces astronomy category, hidden nightVisionBtn, and require
   }
 });
 
-test('sw.js sets CACHE_NAME lunar-phases-v39, precaches moon-texture.jpg, tooltip.js & astro-bodies-3d.js, ignores search, and caches KaTeX 0.19.1', () => {
+test('sw.js sets CACHE_NAME lunar-phases-v40, precaches moon-texture.jpg, tooltip.js & astro-bodies-3d.js, ignores search, and has zero cdn.jsdelivr.net', () => {
   const sw = readText('sw.js');
-  assert.ok(sw.includes("CACHE_NAME = 'lunar-phases-v39'"));
+  const html = readText('index.html');
+  assert.ok(sw.includes("CACHE_NAME = 'lunar-phases-v40'"));
   assert.ok(sw.includes('share/tooltip.js'));
   assert.ok(sw.includes("'./assets/moon-texture.jpg'"));
   assert.ok(sw.includes('share/realworld/diorama-core.js'));
@@ -401,17 +402,16 @@ test('sw.js sets CACHE_NAME lunar-phases-v39, precaches moon-texture.jpg, toolti
   assert.ok(sw.includes('share/geo/world-110m.topo.json'));
   assert.equal(sw.includes('asia-thailand-50m.topo.json'), false, 'lunar-phases must not precache unused asia-thailand-50m.topo.json');
   assert.ok(sw.includes('{ ignoreSearch: true }'));
-  assert.ok(sw.includes('katex@0.19.1'));
-  assert.ok(sw.includes('katex.min.css'));
-  assert.ok(sw.includes('katex.min.js'));
+  assert.equal(sw.includes('cdn.jsdelivr.net'), false, 'sw.js must contain zero cdn.jsdelivr.net references');
+  assert.equal(html.includes('cdn.jsdelivr.net'), false, 'index.html must contain zero cdn.jsdelivr.net references');
 });
 
 test('v20: all relative ES module imports use ?v=23 and sw.js enforces no-cache fetches for code assets', () => {
   const sw = readText('sw.js');
   assert.ok(sw.includes("cache: 'no-cache'"), 'sw.js must fetch code assets with cache: no-cache');
   const html = readText('index.html');
-  assert.ok(html.includes('./styles/main.css?v=39'));
-  assert.ok(html.includes('./js/app.js?v=39'));
+  assert.ok(html.includes('./styles/main.css?v=40'));
+  assert.ok(html.includes('./js/app.js?v=40'));
 
   const moduleFiles = ['js/app.js', 'js/canvas-renderer.js', 'js/projection3d.js', 'js/charts.js', 'js/missions.js'];
   for (const rel of moduleFiles) {
@@ -422,7 +422,7 @@ test('v20: all relative ES module imports use ?v=23 and sw.js enforces no-cache 
       if (m[1].includes('/share/')) {
         assert.ok(m[1].endsWith('?v=10'), `Shared module import "${m[1]}" in ${rel} must use ?v=10`);
       } else {
-        assert.ok(m[1].endsWith('?v=39'), `Unversioned or stale import "${m[1]}" in ${rel}`);
+        assert.ok(m[1].endsWith('?v=40'), `Unversioned or stale import "${m[1]}" in ${rel}`);
       }
     }
   }
@@ -586,8 +586,8 @@ test('v12: renderLunarStage at 360x800 uses Zero Pill-Badges, clean IPST labels,
   assert.equal(renSrc.includes('drawClampedMathPill'), false, 'canvas-renderer.js must not call drawClampedMathPill');
   const html = readText('index.html');
   assert.ok(html.includes('แนวโหนด 5.1° และจุดใกล้–ไกลโลก'));
-  assert.ok(html.includes('./styles/main.css?v=39'));
-  assert.ok(html.includes('./js/app.js?v=39'));
+  assert.ok(html.includes('./styles/main.css?v=40'));
+  assert.ok(html.includes('./js/app.js?v=40'));
 });
 
 test('v11: 440x956 portrait expanded panel keeps all 5 telemetry lines >= 14px inside bottom border & removes ย่อ (M)', () => {
@@ -656,8 +656,8 @@ test('v10: narrow phone (375px) and short landscape default to Compact Moon Pill
 
 test('v10: Planisphere-clean 1-row top bar, slim 42px dock, landscape @media & Zero-Idle-GPU hold', () => {
   const html = readText('index.html');
-  assert.ok(html.includes('./styles/main.css?v=39'));
-  assert.ok(html.includes('./js/app.js?v=39'));
+  assert.ok(html.includes('./styles/main.css?v=40'));
+  assert.ok(html.includes('./js/app.js?v=40'));
   const unifiedMatch = html.match(/<div class="lp-unified-toolbar"[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/);
   assert.ok(unifiedMatch && unifiedMatch[0].includes('id="lpHudPill"'), '#lpHudPill must sit inside .lp-unified-toolbar');
   assert.ok(html.includes('id="lpResetBtn" aria-label="รีเซ็ต"'));
@@ -748,8 +748,8 @@ test('v9: skyLayers 6-switch toolbar, Full Sphere mode, below-horizon dimming, a
   }
   assert.ok(html.includes('class="lp-chart-formula"'));
   assert.ok(html.includes('กราฟดิถี • อุปราคา • น้ำขึ้น-ลง'));
-  assert.ok(html.includes('./styles/main.css?v=39'));
-  assert.ok(html.includes('./js/app.js?v=39'));
+  assert.ok(html.includes('./styles/main.css?v=40'));
+  assert.ok(html.includes('./js/app.js?v=40'));
 
   const renSrc = readText('js/canvas-renderer.js');
   assert.ok(renSrc.includes('computeObserverElongationArc3D'));
@@ -802,8 +802,8 @@ test('v8: CAMERA_PRESETS.horizon uses yawDeg -38 and pitchDeg 24 with SphericalA
   assert.ok(toastMatch && toastMatch[1].includes('top:') && !toastMatch[1].includes('bottom: 84px'));
 
   const html = readText('index.html');
-  assert.ok(html.includes('./styles/main.css?v=39'));
-  assert.ok(html.includes('./js/app.js?v=39'));
+  assert.ok(html.includes('./styles/main.css?v=40'));
+  assert.ok(html.includes('./js/app.js?v=40'));
 });
 
 test('v7: computeTidalEllipsoidAxes yields Prolate Spheroid at Spring/King and Triaxial at Neap', () => {
@@ -868,8 +868,8 @@ test('v7: Classroom split-screen (insetExpanded), trueScale UI, and Chart 2 foot
   const html = readText('index.html');
   assert.ok(html.includes('id="lpTrueScaleChip"'));
   assert.ok(html.includes('id="chkLayerTrueScale"'));
-  assert.ok(html.includes('./styles/main.css?v=39'));
-  assert.ok(html.includes('./js/app.js?v=39'));
+  assert.ok(html.includes('./styles/main.css?v=40'));
+  assert.ok(html.includes('./js/app.js?v=40'));
 
   const approxMeasure = (str, fs) => str.length * fs * 0.52;
   const wide = getNodeChartFooterLayout(480, approxMeasure);
@@ -954,8 +954,8 @@ test('v6: UI, CSS [hidden], math-render save/restore, and manual orbitShape guar
   assert.ok(html.includes('id="lpTimeModeBtn"'));
   assert.ok(html.includes('id="lpChecklistToggleBtn"'));
   assert.ok(html.includes('กราฟดิถี • อุปราคา • น้ำขึ้น-ลง'));
-  assert.ok(html.includes('./styles/main.css?v=39'));
-  assert.ok(html.includes('./js/app.js?v=39'));
+  assert.ok(html.includes('./styles/main.css?v=40'));
+  assert.ok(html.includes('./js/app.js?v=40'));
 
   assert.equal(getVisualEccentricity(null), 0);
   assert.equal(getVisualEccentricity('custom'), 0);
@@ -1121,6 +1121,24 @@ test('v3: drawConeFrustum3D strokes side edges only without end-cap closePath st
   const strokeBlock = fnMatch[0].match(/if \(stroke\)\s*\{([\s\S]*?)\}/);
   assert.ok(strokeBlock, 'Missing stroke block in drawConeFrustum3D');
   assert.equal(strokeBlock[1].includes('closePath'), false, 'Cone stroke must NOT closePath (no end-cap line)');
+});
+
+test('v40: side camera preset yawDeg=90, drawConeFrustum3D scales by zoom, and earthCone.umbraLen is untruncated', () => {
+  assert.equal(CAMERA_PRESETS.side.yawDeg, 90);
+  const appSrc = readText('js/app.js');
+  assert.ok(appSrc.includes("camera.yawDeg = p.id === 'side' ? (90 - state.nodeAngleDeg) : p.yawDeg;"));
+  assert.ok(appSrc.includes("if (camera.preset === 'side') {\n      camera.yawDeg = 90 - state.nodeAngleDeg;"));
+
+  const projSrc = readText('js/projection3d.js');
+  assert.ok(projSrc.includes('const s1 = Math.max(0, r1 * k1 * scale);'));
+  assert.ok(projSrc.includes('const s2 = Math.max(0, r2 * k2 * scale);'));
+  assert.ok(projSrc.includes('const r = Math.max(4, radiusPx * p.k * (proj.scale ?? 1));'));
+
+  const renSrc = readText('js/canvas-renderer.js');
+  assert.equal(renSrc.includes('orbitR * 2.2'), false, 'earthCone.umbraLen must not be truncated at orbitR * 2.2');
+  assert.ok(renSrc.includes('umbraLen: earthConeRes.umbraLen'));
+  assert.ok(renSrc.includes('umbraLen: moonConeRes.umbraLen'));
+  assert.ok(renSrc.includes('const moonConeRes = computeMoonShadowConeAtPhase(solved.distanceKm, solved.elongationDeg, orbitR, earthR);'));
 });
 
 test('v2: computeTerminatorPoints yields exact North-Up half-ellipse (Waxing right / Waning left) and matches k * pi * R^2 area', () => {

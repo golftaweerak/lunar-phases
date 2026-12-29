@@ -18,12 +18,12 @@ import {
   computeMonthlyCurve,
   computeDailyTideCurve,
   getDefaultLayerVisibility
-} from './lunar-engine.js?v=39';
-import { CAMERA_PRESETS } from './projection3d.js?v=39';
-import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js?v=39';
-import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js?v=39';
-import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js?v=39';
-import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js?v=39';
+} from './lunar-engine.js?v=40';
+import { CAMERA_PRESETS } from './projection3d.js?v=40';
+import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js?v=40';
+import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js?v=40';
+import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js?v=40';
+import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js?v=40';
 import { loadWorldGeoData } from '../share/realworld/cartography-engine.js?v=10';
 import { disposeAstroBodies3D } from '../share/realworld/astro-bodies-3d.js?v=10';
 import {
@@ -462,7 +462,7 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     const p = CAMERA_PRESETS[presetKey];
     if (!p) return;
     camera.preset = p.id;
-    camera.yawDeg = p.id === 'side' ? -state.nodeAngleDeg : p.yawDeg;
+    camera.yawDeg = p.id === 'side' ? (90 - state.nodeAngleDeg) : p.yawDeg;
     camera.pitchDeg = p.id === 'side' ? 0 : p.pitchDeg;
     camera.zoom = p.zoom;
     if (p.id === 'horizon') {
@@ -710,6 +710,9 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
   });
   slNodeAngle?.addEventListener('input', () => {
     state.nodeAngleDeg = wrap360(Number(slNodeAngle.value));
+    if (camera.preset === 'side') {
+      camera.yawDeg = 90 - state.nodeAngleDeg;
+    }
     if (!state.layers.nodePlane) {
       state.layers.nodePlane = true;
       syncLayerUI();

@@ -5,7 +5,7 @@
  *   yaw rotates around Y axis, pitch rotates around X axis
  */
 
-import { tokenizeCanvasMath, measureMathTokens, drawMathTokens } from './math-render.js?v=39';
+import { tokenizeCanvasMath, measureMathTokens, drawMathTokens } from './math-render.js?v=40';
 import {
   getCleanLabelColors as getBaseCleanLabelColors,
   measureCleanLabel as measureBaseCleanLabel,
@@ -15,7 +15,7 @@ import {
 
 export const CAMERA_PRESETS = {
   '3d': { id: '3d', label: 'มุม 3 มิติ', yawDeg: -26, pitchDeg: 28, zoom: 1.0 },
-  side: { id: 'side', label: 'ด้านข้าง 5.1°', yawDeg: 0, pitchDeg: 0, zoom: 1.04 },
+  side: { id: 'side', label: 'ด้านข้าง 5.1°', yawDeg: 90, pitchDeg: 0, zoom: 1.04 },
   north: { id: 'north', label: 'ขั้วเหนือ', yawDeg: 0, pitchDeg: 89, zoom: 1.05 },
   horizon: { id: 'horizon', label: 'ท้องฟ้าผู้สังเกต', yawDeg: -38, pitchDeg: 24, zoom: 1.0 }
 };
@@ -390,8 +390,8 @@ export function drawConeFrustum3D(ctx, proj, start, rStart, end, rEnd, fill, str
   const p1 = { sx: cx + t1.x * scale * k1, sy: cy - t1.y * scale * k1, k: k1 };
   const p2 = { sx: cx + t2.x * scale * k2, sy: cy - t2.y * scale * k2, k: k2 };
 
-  const s1 = Math.max(0, r1 * k1);
-  const s2 = Math.max(0, r2 * k2);
+  const s1 = Math.max(0, r1 * k1 * scale);
+  const s2 = Math.max(0, r2 * k2 * scale);
 
   const dx = p2.sx - p1.sx;
   const dy = p2.sy - p1.sy;
@@ -583,7 +583,7 @@ export function drawLitSphere3D(ctx, proj, center, radiusPx, {
   sunDir = { x: 1, y: 0, z: 0 }
 } = {}) {
   const p = proj.project(center.x, center.y, center.z);
-  const r = Math.max(4, radiusPx * p.k);
+  const r = Math.max(4, radiusPx * p.k * (proj.scale ?? 1));
 
   // Determine 2D projected light vector
   const pSun = proj.project(center.x + sunDir.x * 40, center.y + sunDir.y * 40, center.z + sunDir.z * 40);
