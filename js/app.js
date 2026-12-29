@@ -18,12 +18,12 @@ import {
   computeMonthlyCurve,
   computeDailyTideCurve,
   getDefaultLayerVisibility
-} from './lunar-engine.js?v=41';
-import { CAMERA_PRESETS } from './projection3d.js?v=41';
-import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js?v=41';
-import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js?v=41';
-import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js?v=41';
-import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js?v=41';
+} from './lunar-engine.js?v=42';
+import { CAMERA_PRESETS } from './projection3d.js?v=42';
+import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js?v=42';
+import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js?v=42';
+import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js?v=42';
+import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js?v=42';
 import { loadWorldGeoData } from '../share/realworld/cartography-engine.js?v=10';
 import { disposeAstroBodies3D } from '../share/realworld/astro-bodies-3d.js?v=10';
 import {
@@ -607,6 +607,7 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     `;
   }
 
+  let lastChecklistSig = '';
   function updateChecklist(solved) {
     const card = document.getElementById('lpChecklistCard');
     if (!card) return;
@@ -631,13 +632,17 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
       statusEl.classList.toggle('is-passed', res.passed);
     }
     if (listEl) {
-      listEl.innerHTML = res.checks.map((c) => `
-        <div class="lp-check-item${c.met ? ' is-met' : ''}">
-          ${c.met ? checkSvg : circleSvg}
-          <span>${c.label}</span>
-          <span class="lp-check-detail">${c.detail}</span>
-        </div>
-      `).join('');
+      const sig = `${mission.id}|${res.checks.map((c) => `${c.met ? 1 : 0}:${c.detail}`).join('|')}`;
+      if (sig !== lastChecklistSig) {
+        lastChecklistSig = sig;
+        listEl.innerHTML = res.checks.map((c) => `
+          <div class="lp-check-item${c.met ? ' is-met' : ''}">
+            ${c.met ? checkSvg : circleSvg}
+            <span>${c.label}</span>
+            <span class="lp-check-detail">${c.detail}</span>
+          </div>
+        `).join('');
+      }
     }
   }
 
@@ -1290,7 +1295,7 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
   function tick(ts) {
     animRafId = 0;
     if (!state.playing || state.activeTab !== 'stage' || document.hidden) return;
-    if (lastDrawTs > 0 && ts - lastDrawTs < 15.5) {
+    if (lastDrawTs > 0 && ts - lastDrawTs < 6) {
       animRafId = requestAnimationFrame(tick);
       return;
     }
