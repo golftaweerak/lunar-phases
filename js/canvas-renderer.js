@@ -32,7 +32,7 @@ import {
   computeTidalEllipsoidAxes,
   computeTrueScaleGeometry,
   REAL_ORBIT_E
-} from './lunar-engine.js?v=42';
+} from './lunar-engine.js?v=43';
 import {
   createProjector,
   drawLine3D,
@@ -46,17 +46,33 @@ import {
   measureCleanLabel,
   labelCollisionGuard,
   sampleCircle3D
-} from './projection3d.js?v=42';
-import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=42';
-import { getGeoData, bakePhysicalEarthTextures } from '../share/realworld/cartography-engine.js?v=10';
-import { renderLunarOrbit3D, renderLunarCloseUp3D } from '../share/realworld/astro-bodies-3d.js?v=10';
+} from './projection3d.js?v=43';
+import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=43';
+import { getGeoData, bakePhysicalEarthTextures, bakePhysicalEarthTexturesAsync } from '../share/realworld/cartography-engine.js?v=10';
+import { renderLunarOrbit3D, renderLunarCloseUp3D, setAstroHiResCallback } from '../share/realworld/astro-bodies-3d.js?v=10';
 
 let cachedEarthTex = null;
+let earthHiResScheduled = false;
 function getEarthTexturesFor3D() {
   if (cachedEarthTex) return cachedEarthTex;
   if (!getGeoData().ready) return null;
   try {
-    cachedEarthTex = bakePhysicalEarthTextures(1024, 512);
+    // Stage 1: fast synchronous low-res bake (< 25ms) for immediate interactive First Paint
+    cachedEarthTex = bakePhysicalEarthTextures(256, 128);
+    // Stage 2: non-blocking idle-chunked 1024x512 upgrade
+    if (!earthHiResScheduled) {
+      earthHiResScheduled = true;
+      setTimeout(() => {
+        bakePhysicalEarthTexturesAsync(1024, 512, { sliceBudgetMs: 10 })
+          .then((hiRes) => {
+            if (hiRes) {
+              cachedEarthTex = hiRes;
+              onMoonTexLoadedCb?.();
+            }
+          })
+          .catch(() => {});
+      }, 40);
+    }
     return cachedEarthTex;
   } catch {
     return null;
@@ -89,6 +105,7 @@ let onMoonTexLoadedCb = null;
 
 export function setMoonTextureLoadCallback(cb) {
   onMoonTexLoadedCb = typeof cb === 'function' ? cb : null;
+  setAstroHiResCallback(onMoonTexLoadedCb);
 }
 
 function ensureMoonTexture() {

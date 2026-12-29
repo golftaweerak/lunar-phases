@@ -1396,7 +1396,7 @@ dialog.guide-dialog::backdrop {
   position: fixed;
   left: 50%;
   top: auto;
-  bottom: calc(var(--lp-dock-bottom) + 64px);
+  bottom: calc(var(--lp-dock-bottom) + 104px);
   transform: translateX(-50%) translateY(10px);
   opacity: 0;
   pointer-events: none;
@@ -1420,6 +1420,11 @@ dialog.guide-dialog::backdrop {
 @media (min-width: 1100px) and (min-height: 600px) {
   body:not(.lp-immersive-tab).gg-sidebar-open .lp-workspace {
     padding-left: calc(var(--gg-sidebar-width) + 18px);
+  }
+
+  body.gg-sidebar-open .lp-first-tip,
+  body.gg-sidebar-open .app-toast {
+    left: calc(50% + var(--gg-sidebar-width) * 0.5);
   }
 
   body.lp-immersive-tab.lp-split-active .lp-dock-wrap {
