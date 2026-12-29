@@ -18,14 +18,21 @@ import {
   computeMonthlyCurve,
   computeDailyTideCurve,
   getDefaultLayerVisibility
-} from './lunar-engine.js?v=37';
-import { CAMERA_PRESETS } from './projection3d.js?v=37';
-import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js?v=37';
-import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js?v=37';
-import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js?v=37';
-import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js?v=37';
+} from './lunar-engine.js?v=38';
+import { CAMERA_PRESETS } from './projection3d.js?v=38';
+import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js?v=38';
+import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js?v=38';
+import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js?v=38';
+import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js?v=38';
 import { loadWorldGeoData } from '../share/realworld/cartography-engine.js?v=10';
 import { disposeAstroBodies3D } from '../share/realworld/astro-bodies-3d.js?v=10';
+import {
+  registerLabMissions,
+  recordMissionComplete,
+  clearMissionAssisted,
+  isMissionAssisted,
+  bindSimInteractListeners
+} from '../share/sim-gamification.js?v=10';
 
 const TIP_STORAGE_KEY = 'lp_tip_dismissed_v1';
 const SPEEDS = [0.5, 1, 2, 4];
@@ -610,6 +617,11 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
     }
     card.hidden = false;
     const res = mission.evaluate(state, solved);
+    if (res.passed) {
+      recordMissionComplete('lunar-phases', mission.id, {
+        solvedBySelf: !isMissionAssisted('lunar-phases', mission.id)
+      });
+    }
     const titleEl = document.getElementById('lpChecklistTitle');
     const statusEl = document.getElementById('lpChecklistStatus');
     const listEl = document.getElementById('lpChecklistList');
@@ -646,6 +658,9 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
 
   function activateMission(missionId) {
     state.activeMissionId = missionId || '';
+    if (state.activeMissionId) {
+      clearMissionAssisted('lunar-phases', state.activeMissionId);
+    }
     const mission = LUNAR_MISSIONS.find((m) => m.id === state.activeMissionId);
     if (mission && mission.presetState) {
       applyPresetState(mission.presetState);
@@ -822,6 +837,7 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
   });
 
   document.getElementById('lpResetBtn')?.addEventListener('click', () => {
+    clearMissionAssisted('lunar-phases');
     setPlaying(false);
     Object.assign(state, {
       elongationDeg: DEFAULT_STATE.elongationDeg,
@@ -1326,6 +1342,8 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
   syncContextToolbar();
   renderStaticMath(document);
   renderMissionsAndProblems();
+  registerLabMissions('lunar-phases', LUNAR_MISSIONS.length);
+  bindSimInteractListeners('lunar-phases');
   drawCurrent();
 
   return { state, camera, sidebarApi };

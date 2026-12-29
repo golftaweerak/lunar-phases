@@ -15,7 +15,7 @@
     integrity="sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG" crossorigin="anonymous">
   <link rel="preload" as="image" href="./assets/moon-texture.jpg">
   <link rel="stylesheet" href="./share/aurora-shell.css?v=10">
-  <link rel="stylesheet" href="./styles/main.css?v=37">
+  <link rel="stylesheet" href="./styles/main.css?v=38">
 </head>
 
 <body class="lp-immersive-tab">
@@ -572,8 +572,9 @@
     crossorigin="anonymous"></script>
   <script type="module">
     import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js?v=10';
-    import { initLunarPhasesApp } from './js/app.js?v=37';
-    import { GLOSSARY_TERMS, LUNAR_MISSIONS, canUnlockMissionSolve } from './js/missions.js?v=37';
+    import { initLunarPhasesApp } from './js/app.js?v=38';
+    import { GLOSSARY_TERMS, LUNAR_MISSIONS, canUnlockMissionSolve } from './js/missions.js?v=38';
+    import { markMissionAssisted } from './share/sim-gamification.js?v=10';
     initLunarPhasesApp({ initAuroraSidebar, toggleColorMode });
 
     // Golden UX v34: Progressive Disclosure, Mobile Bottom Sheet + Swipe-down,
@@ -699,6 +700,7 @@
       if (!canUnlockMissionSolve({ attempts: mAttempts, hintViewed: mHintViewed })) return;
       const m = LUNAR_MISSIONS.find((x) => x.id === mSelect?.value);
       if (!m || !m.solvePatch) return;
+      markMissionAssisted('lunar-phases', m.id);
       const setVal = (id, v) => {
         const el = document.getElementById(id);
         if (!el) return;

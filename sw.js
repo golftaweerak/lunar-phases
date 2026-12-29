@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'lunar-phases-';
-const CACHE_NAME = 'lunar-phases-v37';
+const CACHE_NAME = 'lunar-phases-v38';
 const KATEX_CDN_PREFIX = 'https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/';
 const KATEX_PRECACHE = [
   `${KATEX_CDN_PREFIX}katex.min.css`,
@@ -26,6 +26,7 @@ const PRECACHE_URLS = [
   './share/tooltip.js',
   './share/math-core.js',
   './share/canvas-labels.js',
+  './share/sim-gamification.js',
   './share/vendor/three.module.min.js',
   './share/vendor/three.core.min.js',
   './share/vendor/d3-geo.min.js',
