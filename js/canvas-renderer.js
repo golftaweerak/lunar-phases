@@ -32,7 +32,7 @@ import {
   computeTidalEllipsoidAxes,
   computeTrueScaleGeometry,
   REAL_ORBIT_E
-} from './lunar-engine.js?v=45';
+} from './lunar-engine.js?v=46';
 import {
   createProjector,
   drawLine3D,
@@ -46,8 +46,8 @@ import {
   measureCleanLabel,
   labelCollisionGuard,
   sampleCircle3D
-} from './projection3d.js?v=45';
-import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=45';
+} from './projection3d.js?v=46';
+import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=46';
 import { getGeoData, bakePhysicalEarthTextures, bakePhysicalEarthTexturesAsync } from '../share/realworld/cartography-engine.js?v=10';
 import { renderLunarOrbit3D, renderLunarCloseUp3D, setAstroHiResCallback } from '../share/realworld/astro-bodies-3d.js?v=10';
 
@@ -848,8 +848,9 @@ function drawSunRaysAndShadows(ctx, proj, width, height, moonPos, earthR, moonR,
     }
   }
 
+  const isSideView = Math.abs(pitchDeg) < 14;
   // Frameless Sun label beside outer bottom/right solar arrow (never crosses orbit line)
-  queueCleanLabel3D(labelQueue, proj, { x: orbitR * 1.24, y: -earthR * 2.15, z: orbitR * 0.54 }, 'แสงอาทิตย์', {
+  queueCleanLabel3D(labelQueue, proj, { x: orbitR * 1.24, y: isSideView ? earthR * 1.85 : -earthR * 2.15, z: orbitR * 0.54 }, 'แสงอาทิตย์', {
     isDark,
     tier: 'secondary',
     fontSize: 10,
@@ -2201,6 +2202,7 @@ function renderOrbitScene(ctx, width, height, state, solved, camera, layoutOpts,
   // 1. Translucent Ecliptic Plane Disc (halve alpha at low pitch for crisp side clarity)
   const isNarrowCanvas = width < 600;
   const isLowPitch = camera.pitchDeg < 26;
+  const isSideView = camera.preset === 'side' || Math.abs(camera.pitchDeg) < 14;
   drawDisc3D(
     ctx, proj,
     { x: 0, y: 0, z: 0 },
@@ -2214,12 +2216,18 @@ function renderOrbitScene(ctx, width, height, state, solved, camera, layoutOpts,
     80
   );
   if (!isNarrowCanvas) {
-    queueCleanLabel3D(labelQueue, proj, { x: 0, y: 0, z: orbitR * 1.28 }, 'ระนาบสุริยวิถี', {
-      isDark,
-      tier: 'secondary',
-      fontSize: 9.5,
-      priority: 2
-    });
+    queueCleanLabel3D(
+      labelQueue,
+      proj,
+      isSideView ? { x: -orbitR * 0.72, y: -earthR * 1.55, z: 0 } : { x: 0, y: 0, z: orbitR * 1.28 },
+      'ระนาบสุริยวิถี',
+      {
+        isDark,
+        tier: 'secondary',
+        fontSize: 9.5,
+        priority: 2
+      }
+    );
   }
 
   // 2. True Keplerian Elliptical Orbit (Earth at focus) & Split Solid (beta > 0) / Dashed (beta < 0)
@@ -2289,20 +2297,22 @@ function renderOrbitScene(ctx, width, height, state, solved, camera, layoutOpts,
       const apDotStroke = isDark ? '#060b19d9' : '#f8fafcd9';
       drawAnchorDot(ctx, proj, pPt, isDark ? '#e2e8f0' : '#475569', 2.8, apDotStroke);
       drawAnchorDot(ctx, proj, aPt, isDark ? '#94a3b8' : '#64748b', 2.8, apDotStroke);
-      queueRadialCleanLabel(labelQueue, proj, pPt, { x: 0, y: 0, z: 0 }, 'ใกล้สุด', {
-        isDark,
-        tier: 'secondary',
-        fontSize: 9.8,
-        radialOffsetPx: 13,
-        priority: 2
-      });
-      queueRadialCleanLabel(labelQueue, proj, aPt, { x: 0, y: 0, z: 0 }, 'ไกลสุด', {
-        isDark,
-        tier: 'secondary',
-        fontSize: 9.8,
-        radialOffsetPx: 13,
-        priority: 2
-      });
+      if (!isSideView) {
+        queueRadialCleanLabel(labelQueue, proj, pPt, { x: 0, y: 0, z: 0 }, 'ใกล้สุด', {
+          isDark,
+          tier: 'secondary',
+          fontSize: 9.8,
+          radialOffsetPx: 13,
+          priority: 2
+        });
+        queueRadialCleanLabel(labelQueue, proj, aPt, { x: 0, y: 0, z: 0 }, 'ไกลสุด', {
+          isDark,
+          tier: 'secondary',
+          fontSize: 9.8,
+          radialOffsetPx: 13,
+          priority: 2
+        });
+      }
     }
   } else {
     const ringPts = sampleHalfOrbit(0, 360, 72);
@@ -2340,38 +2350,9 @@ function renderOrbitScene(ctx, width, height, state, solved, camera, layoutOpts,
   }
 
   // 4. Incoming Sun rays & Tapered Shadow cones (drawn BEFORE spheres & labels!)
-  //    In WebGL2 3D mode, shadow cones are depth-sorted inside WebGL2 — draw 2D sun direction arrows only!
+  //    In WebGL2 3D mode, shadow cones are depth-sorted inside WebGL2 — draw 2D sun direction arrows only
+  //    AFTER confirming WebGL2 actually rendered so fallback mode never duplicates the 'แสงอาทิตย์' label.
   const canTry3D = typeof document !== 'undefined' && typeof WebGLRenderingContext !== 'undefined';
-  if (state.layers.sunShadow && !canTry3D) {
-    drawSunRaysAndShadows(ctx, proj, width, height, moonPos, earthR, moonR, orbitR, state, solved, camera.pitchDeg, labelQueue, isDark);
-  } else if (state.layers.sunShadow && canTry3D) {
-    const rayCol = isDark ? 'rgba(251, 191, 36, 0.44)' : 'rgba(217, 119, 6, 0.42)';
-    const rayStart = orbitR * 1.38;
-    const rayEnd = orbitR * 1.06;
-    for (const zOff of [-orbitR * 0.34, 0, orbitR * 0.34]) {
-      const a = { x: rayStart, y: 0, z: zOff };
-      const b = { x: rayEnd, y: 0, z: zOff };
-      drawLine3D(ctx, proj, a, b, rayCol, 1.35);
-      const pEnd = proj.project(b.x, b.y, b.z);
-      const pStart = proj.project(a.x, a.y, a.z);
-      const dx = pEnd.sx - pStart.sx;
-      const dy = pEnd.sy - pStart.sy;
-      const len = Math.hypot(dx, dy) || 1;
-      const ux = dx / len; const uy = dy / len;
-      ctx.save();
-      ctx.fillStyle = isDark ? 'rgba(253, 224, 71, 0.78)' : 'rgba(217, 119, 6, 0.76)';
-      ctx.beginPath();
-      ctx.moveTo(pEnd.sx, pEnd.sy);
-      ctx.lineTo(pEnd.sx - ux * 7 - uy * 4, pEnd.sy - uy * 7 + ux * 4);
-      ctx.lineTo(pEnd.sx - ux * 7 + uy * 4, pEnd.sy - uy * 7 - ux * 4);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-    queueCleanLabel3D(labelQueue, proj, { x: rayStart + 16, y: 0, z: -orbitR * 0.24 }, 'แสงอาทิตย์', {
-      isDark, tier: 'secondary', fontSize: 10, priority: 1
-    });
-  }
 
   // 5. Zero-Gap Elongation Angle Arc (sweeps 0 -> eclipticAzRad cleanly onto Moon's radial line)
   if (state.layers.elongation) {
@@ -2556,15 +2537,46 @@ function renderOrbitScene(ctx, width, height, state, solved, camera, layoutOpts,
         ctx.restore();
       }
       if (state.layers.tidalBulge && !isTrueScale) {
-        queueCleanLabel3D(labelQueue, proj, { x: 0, y: earthR * 1.48, z: 0 }, solved.tides?.tideTypeTh || 'กระเปาะน้ำขึ้น–ลง', { isDark, tier: 'secondary', fontSize: 9.5, priority: 2 });
+        queueCleanLabel3D(labelQueue, proj, { x: 0, y: -earthR * 1.55, z: 0 }, solved.tides?.tideTypeTh || 'กระเปาะน้ำขึ้น–ลง', { isDark, tier: 'secondary', fontSize: 9.5, priority: 2 });
       }
     }
   }
 
-  if (!webglUsed) {
-    if (state.layers.sunShadow && canTry3D) {
+  // Draw exactly one sun-ray set & one 'แสงอาทิตย์' label depending on actual WebGL2 vs 2D fallback path
+  if (state.layers.sunShadow) {
+    if (webglUsed) {
+      const rayCol = isDark ? 'rgba(251, 191, 36, 0.44)' : 'rgba(217, 119, 6, 0.42)';
+      const rayStart = orbitR * 1.38;
+      const rayEnd = orbitR * 1.06;
+      for (const zOff of [-orbitR * 0.34, 0, orbitR * 0.34]) {
+        const a = { x: rayStart, y: 0, z: zOff };
+        const b = { x: rayEnd, y: 0, z: zOff };
+        drawLine3D(ctx, proj, a, b, rayCol, 1.35);
+        const pEnd = proj.project(b.x, b.y, b.z);
+        const pStart = proj.project(a.x, a.y, a.z);
+        const dx = pEnd.sx - pStart.sx;
+        const dy = pEnd.sy - pStart.sy;
+        const len = Math.hypot(dx, dy) || 1;
+        const ux = dx / len; const uy = dy / len;
+        ctx.save();
+        ctx.fillStyle = isDark ? 'rgba(253, 224, 71, 0.78)' : 'rgba(217, 119, 6, 0.76)';
+        ctx.beginPath();
+        ctx.moveTo(pEnd.sx, pEnd.sy);
+        ctx.lineTo(pEnd.sx - ux * 7 - uy * 4, pEnd.sy - uy * 7 + ux * 4);
+        ctx.lineTo(pEnd.sx - ux * 7 + uy * 4, pEnd.sy - uy * 7 - ux * 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      queueCleanLabel3D(labelQueue, proj, { x: rayStart + 14, y: isSideView ? earthR * 1.85 : 0, z: -orbitR * 0.24 }, 'แสงอาทิตย์', {
+        isDark, tier: 'secondary', fontSize: 10, priority: 1
+      });
+    } else {
       drawSunRaysAndShadows(ctx, proj, width, height, moonPos, earthR, moonR, orbitR, state, solved, camera.pitchDeg, labelQueue, isDark);
     }
+  }
+
+  if (!webglUsed) {
     const drawEarthWithTides = () => {
       if (state.layers.tidalBulge && !isTrueScale) drawTidalEllipsoidBack(ctx, proj, earthR, solved, isDark);
       const eScr = drawEarthAndObserver(ctx, proj, earthR, solved, state.layers.horizonDisc && !isTrueScale, camera.pitchDeg, isNorthView, labelQueue, isDark, isTrueScale, isNarrowCanvas, zoom);
@@ -2630,9 +2642,9 @@ function renderOrbitScene(ctx, width, height, state, solved, camera, layoutOpts,
     ...measureCleanLabel(ctx, lbl.text, lbl.opts)
   }));
   const placedLabels = labelCollisionGuard(measuredLabels, labelBounds, {
-    minGap: 4,
+    minGap: isSideView ? 6 : 4,
     avoidCircles,
-    dropSecondaryOnOverlap: width <= 640
+    dropSecondaryOnOverlap: isSideView || width <= 640
   });
   if (typeof window !== 'undefined') {
     window.__ggTelemetry = { pillRects: 0, droppedLabels: Math.max(0, measuredLabels.length - placedLabels.length) };

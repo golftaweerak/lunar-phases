@@ -4,8 +4,8 @@
  * Chart 2: Ecliptic Latitude beta (deg) vs Lunar Age & Eclipse Seasons
  */
 
-import { SYNODIC_MONTH_DAYS, LUNAR_DAY_HOURS, clamp } from './lunar-engine.js?v=45';
-import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=45';
+import { SYNODIC_MONTH_DAYS, LUNAR_DAY_HOURS, clamp } from './lunar-engine.js?v=46';
+import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=46';
 
 function prepCanvas(canvas) {
   if (!canvas) return null;
@@ -339,7 +339,7 @@ export function renderTideChart(canvas, state, solved, dailyCurve) {
   const padL = 46;
   const padR = 18;
   const padT = 22;
-  const footerFull = 'เวลาท้องถิ่นใน 1 วันจันทรคติ (24 ชม. 50 นาที — ประเหลือง: น้ำเกิด, ประเทา: น้ำตาย)';
+  const footerFull = 'เวลาท้องถิ่นใน 1 วันจันทรคติ (24 ชม. 50 นาที — เส้นประเหลือง: น้ำเกิด, เส้นประเทา: น้ำตาย)';
   ctx.font = '600 10px Sarabun, sans-serif';
   const wrapFooter = ctx.measureText(footerFull).width > w - 16;
   const padB = wrapFooter ? 48 : 38;
@@ -469,11 +469,11 @@ export function renderTideChart(canvas, state, solved, dailyCurve) {
   ctx.fillStyle = pal.muted;
   ctx.textBaseline = 'bottom';
   if (!wrapFooter) {
-    ctx.font = '600 10px Sarabun, sans-serif';
+    ctx.font = `600 ${w < 360 ? '9.5px' : '10.5px'} Sarabun, sans-serif`;
     ctx.fillText(footerFull, padL + pw / 2, h - 6);
   } else {
-    ctx.font = '600 9px Sarabun, sans-serif';
+    ctx.font = `600 ${w < 360 ? '9.5px' : '10px'} Sarabun, sans-serif`;
     ctx.fillText('เวลาท้องถิ่น 1 วันจันทรคติ (24 ชม. 50 นาที)', padL + pw / 2, h - 16);
-    ctx.fillText('ประเหลือง: น้ำเกิด • ประเทา: น้ำตาย', padL + pw / 2, h - 4);
+    ctx.fillText('เส้นประเหลือง: น้ำเกิด • เส้นประเทา: น้ำตาย', padL + pw / 2, h - 4);
   }
 }

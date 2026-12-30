@@ -1846,7 +1846,7 @@ html[data-color-mode="light"]:not(.dark) .lp-term-chip {
   display: inline-flex;
   align-items: center;
   gap: 0.28rem;
-  padding: 1px 7px;
+  padding: 2px 8px;
   border-radius: 9999px;
   background: rgba(56, 189, 248, 0.18);
   border: 1px solid rgba(56, 189, 248, 0.45);
@@ -1854,6 +1854,9 @@ html[data-color-mode="light"]:not(.dark) .lp-term-chip {
   font-size: 0.68rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .lp-adv-badge::before {
   content: '';
