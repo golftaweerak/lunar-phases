@@ -5,16 +5,16 @@
  *   yaw rotates around Y axis, pitch rotates around X axis
  */
 
-import { tokenizeCanvasMath, measureMathTokens, drawMathTokens } from './math-render.js?v=54';
+import { tokenizeCanvasMath, measureMathTokens, drawMathTokens } from './math-render.js?v=55';
 import {
   getCleanLabelColors as getBaseCleanLabelColors,
   measureCleanLabel as measureBaseCleanLabel,
   labelCollisionGuard as baseLabelCollisionGuard,
   drawCleanLabel as drawBaseCleanLabel
-} from '../share/canvas-labels.js?v=11';
+} from '../share/canvas-labels.js?v=12';
 
 export const CAMERA_PRESETS = {
-  '3d': { id: '3d', label: 'มุม 3 มิติ', yawDeg: -26, pitchDeg: 28, zoom: 1.0 },
+  '3d': { id: '3d', label: 'มุมเอียง', yawDeg: -26, pitchDeg: 28, zoom: 1.0 },
   side: { id: 'side', label: 'ด้านข้าง 5.1°', yawDeg: 90, pitchDeg: 0, zoom: 1.04 },
   north: { id: 'north', label: 'ขั้วเหนือ', yawDeg: 0, pitchDeg: 89, zoom: 1.05 },
   horizon: { id: 'horizon', label: 'ท้องฟ้าผู้สังเกต', yawDeg: -38, pitchDeg: 24, zoom: 1.0 }
