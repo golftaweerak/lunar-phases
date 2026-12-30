@@ -32,7 +32,7 @@ import {
   computeTidalEllipsoidAxes,
   computeTrueScaleGeometry,
   REAL_ORBIT_E
-} from './lunar-engine.js?v=46';
+} from './lunar-engine.js?v=47';
 import {
   createProjector,
   drawLine3D,
@@ -46,8 +46,8 @@ import {
   measureCleanLabel,
   labelCollisionGuard,
   sampleCircle3D
-} from './projection3d.js?v=46';
-import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=46';
+} from './projection3d.js?v=47';
+import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=47';
 import { getGeoData, bakePhysicalEarthTextures, bakePhysicalEarthTexturesAsync } from '../share/realworld/cartography-engine.js?v=10';
 import { renderLunarOrbit3D, renderLunarCloseUp3D, setAstroHiResCallback } from '../share/realworld/astro-bodies-3d.js?v=10';
 
@@ -1724,12 +1724,21 @@ export function drawMoonExpandedPanel(ctx, rect, solved, isDark, isHorizonMode =
         const sunY = Math.max(lay.bodyTop + 10, discCy - ringR * 0.55);
         const moonColLeft = Math.max(x + 10, cx - ringR - 22);
         const moonColRight = Math.min(lay.infoX - 10, cx + ringR + 22);
+        const sunDotCol = isDark ? '#fbbf24' : '#d97706';
         if (psi < 180) {
           ctx.textAlign = 'right';
-          ctx.fillText('← ☉', moonColRight, sunY);
+          ctx.fillText('←', moonColRight - 10, sunY);
+          ctx.beginPath();
+          ctx.arc(moonColRight - 4, sunY, 3.8, 0, Math.PI * 2);
+          ctx.fillStyle = sunDotCol;
+          ctx.fill();
         } else {
+          ctx.beginPath();
+          ctx.arc(moonColLeft + 4, sunY, 3.8, 0, Math.PI * 2);
+          ctx.fillStyle = sunDotCol;
+          ctx.fill();
           ctx.textAlign = 'left';
-          ctx.fillText('☉ →', moonColLeft, sunY);
+          ctx.fillText('→', moonColLeft + 10, sunY);
         }
       } else {
         const sunY = Math.max(y + 54, discCy - ringR * 0.72);
@@ -1749,8 +1758,14 @@ export function drawMoonExpandedPanel(ctx, rect, solved, isDark, isHorizonMode =
       const maxYBound = isTwoCol ? lay.bodyBottom - 10 : y + h - lay.infoAreaH - 16;
       const sx = clamp(cx + ux * (ringR + 14), x + 16, Math.max(x + 16, maxXBound));
       const sy = clamp(discCy + uy * (ringR + 14), y + lay.headerH + 10, Math.max(y + lay.headerH + 10, maxYBound));
-      ctx.textAlign = 'center';
-      ctx.fillText('☉', sx, sy);
+      ctx.beginPath();
+      ctx.arc(sx, sy, 4.2, 0, Math.PI * 2);
+      ctx.fillStyle = isDark ? '#fbbf24' : '#d97706';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(sx, sy, 1.4, 0, Math.PI * 2);
+      ctx.fillStyle = isDark ? '#fef08a' : '#fef3c7';
+      ctx.fill();
     }
     ctx.restore();
   }
@@ -2036,11 +2051,11 @@ function drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, isHori
       if (psi < 180) {
         // Waxing: sunlight from Right (W)
         ctx.textAlign = 'right';
-        ctx.fillText('← ☉', x + boxW - 12, sunY);
+        ctx.fillText('← ⊙', x + boxW - 12, sunY);
       } else {
         // Waning: sunlight from Left (E)
         ctx.textAlign = 'left';
-        ctx.fillText('☉ →', x + 12, sunY);
+        ctx.fillText('⊙ →', x + 12, sunY);
       }
     } else {
       const ang = solved.sky.brightLimbAngleRad;
@@ -2049,7 +2064,7 @@ function drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, isHori
       const sx = clamp(dcx + ux * (ringR + 14), x + 14, x + boxW - 14);
       const sy = clamp(discCy + uy * (ringR + 14), y + 32, y + boxH - 54);
       ctx.textAlign = 'center';
-      ctx.fillText('☉', sx, sy);
+      ctx.fillText('⊙', sx, sy);
       const ax0 = sx - ux * 6;
       const ay0 = sy - uy * 6;
       const ax1 = sx - ux * 13;
