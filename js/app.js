@@ -18,12 +18,12 @@ import {
   computeMonthlyCurve,
   computeDailyTideCurve,
   getDefaultLayerVisibility
-} from './lunar-engine.js?v=57';
-import { CAMERA_PRESETS } from './projection3d.js?v=57';
-import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js?v=57';
-import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js?v=57';
-import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js?v=57';
-import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js?v=57';
+} from './lunar-engine.js?v=58';
+import { CAMERA_PRESETS } from './projection3d.js?v=58';
+import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js?v=58';
+import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js?v=58';
+import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js?v=58';
+import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js?v=58';
 import { loadWorldGeoData } from '../share/realworld/cartography-engine.js?v=13';
 import { disposeAstroBodies3D } from '../share/realworld/astro-bodies-3d.js?v=13';
 import { onWebGLContextChange, registerDprSettleCallback } from '../share/realworld/diorama-core.js?v=13';
