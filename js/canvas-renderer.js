@@ -32,7 +32,7 @@ import {
   computeTidalEllipsoidAxes,
   computeTrueScaleGeometry,
   REAL_ORBIT_E
-} from './lunar-engine.js?v=44';
+} from './lunar-engine.js?v=45';
 import {
   createProjector,
   drawLine3D,
@@ -46,8 +46,8 @@ import {
   measureCleanLabel,
   labelCollisionGuard,
   sampleCircle3D
-} from './projection3d.js?v=44';
-import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=44';
+} from './projection3d.js?v=45';
+import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=45';
 import { getGeoData, bakePhysicalEarthTextures, bakePhysicalEarthTexturesAsync } from '../share/realworld/cartography-engine.js?v=10';
 import { renderLunarOrbit3D, renderLunarCloseUp3D, setAstroHiResCallback } from '../share/realworld/astro-bodies-3d.js?v=10';
 
