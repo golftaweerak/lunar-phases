@@ -5,7 +5,7 @@
  *   yaw rotates around Y axis, pitch rotates around X axis
  */
 
-import { tokenizeCanvasMath, measureMathTokens, drawMathTokens } from './math-render.js?v=47';
+import { tokenizeCanvasMath, measureMathTokens, drawMathTokens } from './math-render.js?v=48';
 import {
   getCleanLabelColors as getBaseCleanLabelColors,
   measureCleanLabel as measureBaseCleanLabel,

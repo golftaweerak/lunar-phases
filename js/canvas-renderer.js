@@ -32,7 +32,7 @@ import {
   computeTidalEllipsoidAxes,
   computeTrueScaleGeometry,
   REAL_ORBIT_E
-} from './lunar-engine.js?v=47';
+} from './lunar-engine.js?v=48';
 import {
   createProjector,
   drawLine3D,
@@ -46,8 +46,8 @@ import {
   measureCleanLabel,
   labelCollisionGuard,
   sampleCircle3D
-} from './projection3d.js?v=47';
-import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=47';
+} from './projection3d.js?v=48';
+import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=48';
 import { getGeoData, bakePhysicalEarthTextures, bakePhysicalEarthTexturesAsync } from '../share/realworld/cartography-engine.js?v=10';
 import { renderLunarOrbit3D, renderLunarCloseUp3D, setAstroHiResCallback } from '../share/realworld/astro-bodies-3d.js?v=10';
 
@@ -1578,7 +1578,7 @@ export function drawMoonExpandedPanel(ctx, rect, solved, isDark, isHorizonMode =
   ctx.save();
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, isTwoCol ? 16 : 20);
-  ctx.fillStyle = isDark ? 'rgba(6, 13, 28, 0.94)' : 'rgba(255, 255, 255, 0.95)';
+  ctx.fillStyle = isDark ? 'rgba(6, 13, 28, 0.99)' : 'rgba(255, 255, 255, 0.99)';
   ctx.fill();
   ctx.strokeStyle = solved.eclipse.isEclipse
     ? (solved.eclipse.isLunar ? 'rgba(251, 146, 60, 0.72)' : 'rgba(250, 204, 21, 0.78)')
@@ -1889,7 +1889,7 @@ function drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, isHori
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(x, y, boxW, boxH, 23);
-    ctx.fillStyle = isDark ? 'rgba(8, 15, 32, 0.88)' : 'rgba(255, 255, 255, 0.94)';
+    ctx.fillStyle = isDark ? '#080f20' : '#ffffff';
     ctx.fill();
     ctx.strokeStyle = solved.eclipse.isEclipse
       ? (solved.eclipse.isLunar ? 'rgba(251, 146, 60, 0.78)' : 'rgba(250, 204, 21, 0.82)')
@@ -1946,7 +1946,7 @@ function drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, isHori
   ctx.save();
   ctx.beginPath();
   ctx.roundRect(x, y, boxW, boxH, 16);
-  ctx.fillStyle = isDark ? 'rgba(8, 15, 32, 0.88)' : 'rgba(255, 255, 255, 0.92)';
+  ctx.fillStyle = isDark ? '#080f20' : '#ffffff';
   ctx.fill();
   ctx.strokeStyle = solved.eclipse.isEclipse
     ? (solved.eclipse.isLunar ? 'rgba(251, 146, 60, 0.7)' : 'rgba(250, 204, 21, 0.76)')
