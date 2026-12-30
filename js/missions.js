@@ -3,7 +3,7 @@
  * Strict hygiene: every plainTitle is free of raw `$` or `\text{}` LaTeX leaks.
  */
 
-import { PERIGEE_KM, APOGEE_KM, MEAN_DISTANCE_KM } from './lunar-engine.js?v=55';
+import { PERIGEE_KM, APOGEE_KM, MEAN_DISTANCE_KM } from './lunar-engine.js?v=56';
 
 export const GLOSSARY_TERMS = {
   SynodicMonth: {
@@ -151,7 +151,7 @@ export const LUNAR_MISSIONS = [
 export const LUNAR_PROBLEMS = [
   {
     id: 'prob-illumination',
-    tag: 'พื้นฐาน',
+    tag: 'ดิถีและมุมห่าง',
     plainTitle: 'คำนวณสัดส่วนพื้นที่สว่างเมื่อมุมห่าง 120°',
     prompt: 'หากสังเกตดวงจันทร์มีมุมห่างจากดวงอาทิตย์ $\\psi = 120^\\circ$ ในช่วงข้างขึ้น สัดส่วนพื้นที่สว่าง ($k$) ของดวงจันทร์คิดเป็นร้อยละเท่าใด?',
     choices: ['25%', '50%', '75%', '87%'],
@@ -176,7 +176,7 @@ export const LUNAR_PROBLEMS = [
   },
   {
     id: 'prob-inclination',
-    tag: 'ระดับแข่งขัน',
+    tag: 'อุปราคา',
     plainTitle: 'เหตุใดจึงไม่เกิดอุปราคาทุกเดือน?',
     prompt: 'เหตุใดจึงไม่เกิดสุริยุปราคาทุกวันจันทร์ดับ และไม่เกิดจันทรุปราคาทุกวันจันทร์เพ็ญ?',
     choices: [
@@ -231,7 +231,7 @@ export const LUNAR_PROBLEMS = [
   },
   {
     id: 'prob-tides-period',
-    tag: 'พื้นฐาน',
+    tag: 'ดิถีและมุมห่าง',
     plainTitle: 'เหตุใดน้ำขึ้นจึงเกิดวันละ 2 ครั้ง ห่างกัน 12 ชม. 25 นาที',
     prompt: 'เหตุใดบริเวณชายฝั่งส่วนใหญ่จึงเกิดน้ำขึ้นวันละ 2 ครั้ง และเวลาที่เกิดน้ำขึ้นในวันถัดไปจึงช้าลงประมาณ $50$ นาที (ห่างกันเฉลี่ย $12$ ชม. $25$ นาที)?',
     choices: [

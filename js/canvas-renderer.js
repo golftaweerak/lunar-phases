@@ -32,7 +32,7 @@ import {
   computeTidalEllipsoidAxes,
   computeTrueScaleGeometry,
   REAL_ORBIT_E
-} from './lunar-engine.js?v=55';
+} from './lunar-engine.js?v=56';
 import {
   createProjector,
   drawLine3D,
@@ -46,10 +46,10 @@ import {
   measureCleanLabel,
   labelCollisionGuard,
   sampleCircle3D
-} from './projection3d.js?v=55';
-import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=55';
-import { getGeoData, bakePhysicalEarthTextures, bakePhysicalEarthTexturesAsync } from '../share/realworld/cartography-engine.js?v=12';
-import { renderLunarOrbit3D, renderLunarCloseUp3D, setAstroHiResCallback } from '../share/realworld/astro-bodies-3d.js?v=12';
+} from './projection3d.js?v=56';
+import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=56';
+import { getGeoData, bakePhysicalEarthTextures, bakePhysicalEarthTexturesAsync } from '../share/realworld/cartography-engine.js?v=13';
+import { renderLunarOrbit3D, renderLunarCloseUp3D, setAstroHiResCallback } from '../share/realworld/astro-bodies-3d.js?v=13';
 
 let cachedEarthTex = null;
 let earthHiResScheduled = false;

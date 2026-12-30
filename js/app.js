@@ -18,31 +18,31 @@ import {
   computeMonthlyCurve,
   computeDailyTideCurve,
   getDefaultLayerVisibility
-} from './lunar-engine.js?v=55';
-import { CAMERA_PRESETS } from './projection3d.js?v=55';
-import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js?v=55';
-import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js?v=55';
-import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js?v=55';
-import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js?v=55';
-import { loadWorldGeoData } from '../share/realworld/cartography-engine.js?v=12';
-import { disposeAstroBodies3D } from '../share/realworld/astro-bodies-3d.js?v=12';
-import { onWebGLContextChange, registerDprSettleCallback } from '../share/realworld/diorama-core.js?v=12';
+} from './lunar-engine.js?v=56';
+import { CAMERA_PRESETS } from './projection3d.js?v=56';
+import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js?v=56';
+import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js?v=56';
+import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js?v=56';
+import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js?v=56';
+import { loadWorldGeoData } from '../share/realworld/cartography-engine.js?v=13';
+import { disposeAstroBodies3D } from '../share/realworld/astro-bodies-3d.js?v=13';
+import { onWebGLContextChange, registerDprSettleCallback } from '../share/realworld/diorama-core.js?v=13';
 import {
   registerLabMissions,
   recordMissionComplete,
   clearMissionAssisted,
   isMissionAssisted,
   bindSimInteractListeners
-} from '../share/sim-gamification.js?v=12';
+} from '../share/sim-gamification.js?v=13';
 
-import { resetCanvasOverlayRects, measureStageHudAvoidRects } from '../share/canvas-labels.js?v=12';
+import { resetCanvasOverlayRects, measureStageHudAvoidRects } from '../share/canvas-labels.js?v=13';
 import {
   parseSimBridgeParams,
   buildQuizEmbedUrl,
   stripEmbedParam,
   copyTextToClipboard,
   initBridgeMessenger
-} from '../share/sim-bridge.js?v=12';
+} from '../share/sim-bridge.js?v=13';
 
 const TIP_STORAGE_KEY = 'lp_tip_dismissed_v1';
 const LP_BRIDGE_SCHEMA = {

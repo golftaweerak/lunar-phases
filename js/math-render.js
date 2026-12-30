@@ -1,6 +1,6 @@
 /**
  * Zero-Build KaTeX LaTeX & Canvas Math Typography Adapter for Lunar Phases Lab
- * Re-exports shared core from ../share/math-core.js?v=12 and adds
+ * Re-exports shared core from ../share/math-core.js?v=13 and adds
  * astronomy-specific Canvas math variable tokenization.
  */
 
@@ -15,7 +15,7 @@ export {
   getMathTokenFont,
   measureMathTokens,
   drawMathTokens
-} from '../share/math-core.js?v=12';
+} from '../share/math-core.js?v=13';
 
 const CANVAS_MATH_RE = /\b(Psid|Psyn|dM|Ru|Rp|Lu|HA|Az|Alt)\b|([ψφΩβθδkiRd])(?=\s*=|\s*≈|\s*<|\s*>|$)/g;
 

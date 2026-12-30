@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'lunar-phases-';
-const CACHE_NAME = 'lunar-phases-v55';
+const CACHE_NAME = 'lunar-phases-v56';
 
 const PRECACHE_URLS = [
   './',
@@ -31,7 +31,21 @@ const PRECACHE_URLS = [
   './share/geo/world-110m.topo.json',
   './share/realworld/cartography-engine.js',
   './share/realworld/diorama-core.js',
-  './share/realworld/astro-bodies-3d.js'
+  './share/realworld/astro-bodies-3d.js',
+  './share/fonts/kanit-500-thai.woff2',
+  './share/fonts/kanit-500-latin.woff2',
+  './share/fonts/kanit-600-thai.woff2',
+  './share/fonts/kanit-600-latin.woff2',
+  './share/fonts/kanit-700-thai.woff2',
+  './share/fonts/kanit-700-latin.woff2',
+  './share/fonts/sarabun-400-thai.woff2',
+  './share/fonts/sarabun-400-latin.woff2',
+  './share/fonts/sarabun-500-thai.woff2',
+  './share/fonts/sarabun-500-latin.woff2',
+  './share/fonts/sarabun-600-thai.woff2',
+  './share/fonts/sarabun-600-latin.woff2',
+  './share/fonts/sarabun-700-thai.woff2',
+  './share/fonts/sarabun-700-latin.woff2',
 ];
 
 function isCodeAsset(pathname) {
