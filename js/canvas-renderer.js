@@ -32,7 +32,7 @@ import {
   computeTidalEllipsoidAxes,
   computeTrueScaleGeometry,
   REAL_ORBIT_E
-} from './lunar-engine.js?v=53';
+} from './lunar-engine.js?v=54';
 import {
   createProjector,
   drawLine3D,
@@ -46,8 +46,8 @@ import {
   measureCleanLabel,
   labelCollisionGuard,
   sampleCircle3D
-} from './projection3d.js?v=53';
-import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=53';
+} from './projection3d.js?v=54';
+import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=54';
 import { getGeoData, bakePhysicalEarthTextures, bakePhysicalEarthTexturesAsync } from '../share/realworld/cartography-engine.js?v=11';
 import { renderLunarOrbit3D, renderLunarCloseUp3D, setAstroHiResCallback } from '../share/realworld/astro-bodies-3d.js?v=11';
 
@@ -375,12 +375,13 @@ export function drawMoonDiscPhase(ctx, cx, cy, radius, elongationDeg, {
   eclipse = null,
   showTexture = true,
   isDark = true,
-  dpr = 1
+  dpr = 1,
+  prefer2D = false
 } = {}) {
   const psi = wrap360(elongationDeg);
 
   // WebGL2 3D high-resolution Moon (using REAL NASA LROC WAC photo!) / Blood Moon / Solar Corona close-up
-  if (showTexture && radius >= 10) {
+  if (showTexture && !prefer2D && !_activePrefer2D && radius >= 10) {
     const texImg3D = ensureMoonTexture();
     const cu = renderLunarCloseUp3D(ctx, cx, cy, radius, psi, {
       rotationRad, surfaceYawRad, eclipse, isDark, dpr, moonPhotoImg: texImg3D
@@ -2367,7 +2368,7 @@ function renderOrbitScene(ctx, width, height, state, solved, camera, layoutOpts,
   // 4. Incoming Sun rays & Tapered Shadow cones (drawn BEFORE spheres & labels!)
   //    In WebGL2 3D mode, shadow cones are depth-sorted inside WebGL2 — draw 2D sun direction arrows only
   //    AFTER confirming WebGL2 actually rendered so fallback mode never duplicates the 'แสงอาทิตย์' label.
-  const canTry3D = typeof document !== 'undefined' && typeof WebGLRenderingContext !== 'undefined';
+  const canTry3D = !layoutOpts.prefer2D && !_activePrefer2D && typeof document !== 'undefined' && typeof WebGLRenderingContext !== 'undefined';
 
   // 5. Zero-Gap Elongation Angle Arc (sweeps 0 -> eclipticAzRad cleanly onto Moon's radial line)
   if (state.layers.elongation) {
@@ -3258,6 +3259,18 @@ function renderHorizonDome(ctx, width, height, state, solved, camera, layoutOpts
  * Main canvas entry point.
  */
 export function renderLunarStage(ctx, width, height, state, solved, camera, layoutOpts = {}) {
+  const prevPrefer2D = _activePrefer2D;
+  _activePrefer2D = Boolean(layoutOpts.prefer2D);
+  try {
+    return renderLunarStageInner(ctx, width, height, state, solved, camera, layoutOpts);
+  } finally {
+    _activePrefer2D = prevPrefer2D;
+  }
+}
+
+let _activePrefer2D = false;
+
+function renderLunarStageInner(ctx, width, height, state, solved, camera, layoutOpts = {}) {
   const isDark = layoutOpts.isDark !== false;
   const dpr = layoutOpts.dpr || 1;
   drawBackdrop(ctx, width, height, isDark, dpr);

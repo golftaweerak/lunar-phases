@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'lunar-phases-';
-const CACHE_NAME = 'lunar-phases-v53';
+const CACHE_NAME = 'lunar-phases-v54';
 
 const PRECACHE_URLS = [
   './',
@@ -17,6 +17,8 @@ const PRECACHE_URLS = [
   './assets/moon-texture.jpg',
   './share/aurora-shell.css',
   './share/aurora-sidebar.js',
+  './share/realworld/physics-solvers.js',
+  './share/sim-bridge.js',
   './share/sims-catalog.js',
   './share/tooltip.js',
   './share/math-core.js',

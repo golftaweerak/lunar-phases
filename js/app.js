@@ -18,12 +18,12 @@ import {
   computeMonthlyCurve,
   computeDailyTideCurve,
   getDefaultLayerVisibility
-} from './lunar-engine.js?v=53';
-import { CAMERA_PRESETS } from './projection3d.js?v=53';
-import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js?v=53';
-import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js?v=53';
-import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js?v=53';
-import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js?v=53';
+} from './lunar-engine.js?v=54';
+import { CAMERA_PRESETS } from './projection3d.js?v=54';
+import { renderLunarStage, setMoonTextureLoadCallback, getLastInsetHitBoxes } from './canvas-renderer.js?v=54';
+import { renderIlluminationChart, renderNodeLatitudeChart, renderTideChart } from './charts.js?v=54';
+import { LUNAR_MISSIONS, LUNAR_PROBLEMS } from './missions.js?v=54';
+import { renderStaticMath, renderMixedHtml, texToHtml } from './math-render.js?v=54';
 import { loadWorldGeoData } from '../share/realworld/cartography-engine.js?v=11';
 import { disposeAstroBodies3D } from '../share/realworld/astro-bodies-3d.js?v=11';
 import { onWebGLContextChange, registerDprSettleCallback } from '../share/realworld/diorama-core.js?v=11';
@@ -35,7 +35,30 @@ import {
   bindSimInteractListeners
 } from '../share/sim-gamification.js?v=11';
 
+import { resetCanvasOverlayRects, measureStageHudAvoidRects } from '../share/canvas-labels.js?v=11';
+import {
+  parseSimBridgeParams,
+  buildQuizEmbedUrl,
+  stripEmbedParam,
+  copyTextToClipboard,
+  initBridgeMessenger
+} from '../share/sim-bridge.js?v=11';
+
 const TIP_STORAGE_KEY = 'lp_tip_dismissed_v1';
+const LP_BRIDGE_SCHEMA = {
+  validModes: ['stage', 'sky', 'charts'],
+  fields: [
+    { key: 'elong', stateKey: 'elongationDeg', type: 'number', min: 0, max: 360 },
+    { key: 'elongationDeg', stateKey: 'elongationDeg', type: 'number', min: 0, max: 360 },
+    { key: 'hour', stateKey: 'localTimeHours', type: 'number', min: 0, max: 24 },
+    { key: 'lat', stateKey: 'latitudeDeg', type: 'number', min: -90, max: 90 },
+    { key: 'useTilt', stateKey: 'useTilt', type: 'bool' },
+    { key: 'inclinationDeg', stateKey: 'inclinationDeg', type: 'number', min: 0, max: 15 },
+    { key: 'nodeAngleDeg', stateKey: 'nodeAngleDeg', type: 'number', min: 0, max: 360 },
+    { key: 'trueScale', stateKey: 'trueScale', type: 'bool' },
+    { key: 'tidalLocked', stateKey: 'tidalLocked', type: 'bool' }
+  ]
+};
 const SPEEDS = [0.5, 1, 2, 4];
 
 const PRESETS = {
@@ -1052,7 +1075,11 @@ export function initLunarPhasesApp({ initAuroraSidebar, toggleColorMode }) {
       canvas.height = targetH;
     }
     ctx.setTransform(m.dpr, 0, 0, m.dpr, 0, 0);
-    renderLunarStage(ctx, m.width, m.height, state, solved, camera, m.layoutOpts);
+    resetCanvasOverlayRects();
+    const urlViewLp = (new URLSearchParams(window.location.search || '').get('view') || '').toLowerCase();
+    const prefer2D = document.documentElement.classList.contains('gg-embed-mode') && urlViewLp !== '3d';
+    const avoidRects = measureStageHudAvoidRects(canvas);
+    renderLunarStage(ctx, m.width, m.height, state, solved, camera, { ...m.layoutOpts, prefer2D, avoidRects });
   }
 
   let dragRafId = 0;
@@ -1355,9 +1382,55 @@ window.addEventListener('pagehide', () => disposeAstroBodies3D());
   syncContextToolbar();
   renderStaticMath(document);
   renderMissionsAndProblems();
+  const lpBridgeParsed = parseSimBridgeParams(window.location.search || '', LP_BRIDGE_SCHEMA);
+  const lpParams = new URLSearchParams(window.location.search || '');
+  if (lpBridgeParsed.isEmbed) document.documentElement.classList.add('gg-embed-mode');
+  const lpTab = (lpParams.get('tab') || lpBridgeParsed.patch.activeMode || '').toLowerCase();
+  if (['stage', 'sky', 'charts'].includes(lpTab)) state.activeTab = lpTab;
+  for (const [k, v] of Object.entries(lpBridgeParsed.patch)) {
+    if (k !== 'viewMode' && k !== 'g' && k !== 'activeMode' && k in state) state[k] = v;
+  }
+
+  function bindCopyQuizLinkButton(btnId, buildUrlFn) {
+    const btn = document.getElementById(btnId);
+    if (!btn) return;
+    btn.addEventListener('click', async () => {
+      const url = buildUrlFn();
+      const ok = await copyTextToClipboard(url);
+      const span = btn.querySelector('span');
+      const prev = span ? span.textContent : '';
+      if (span) span.textContent = ok ? 'คัดลอกลิงก์แล้ว' : 'คัดลอกไม่สำเร็จ';
+      btn.setAttribute('data-copied', ok ? '1' : '0');
+      window.setTimeout(() => {
+        if (span) span.textContent = prev || 'คัดลอกลิงก์ฝังข้อสอบ';
+        btn.removeAttribute('data-copied');
+      }, 1800);
+    });
+  }
+  function updateEmbedOpenFullHref(btnId) {
+    const btn = document.getElementById(btnId);
+    if (!btn) return;
+    const isEmbed = document.documentElement.classList.contains('gg-embed-mode');
+    btn.hidden = !isEmbed;
+    if (isEmbed) btn.href = stripEmbedParam(window.location.href);
+  }
+
+  bindCopyQuizLinkButton('lpCopyQuizLinkBtn', () => buildQuizEmbedUrl(window.location.href, { tab: state.activeTab, elong: Math.round(state.elongationDeg), hour: state.localTimeHours, lat: state.latitudeDeg }));
+  updateEmbedOpenFullHref('lpEmbedOpenFullBtn');
+  const lpBridge = initBridgeMessenger({
+    labSlug: 'lunar-phases',
+    onTheme({ colorMode }) {
+      if (colorMode === 'light' || colorMode === 'dark') {
+        document.documentElement.setAttribute('data-color-mode', colorMode);
+        document.documentElement.classList.toggle('dark', colorMode === 'dark');
+        drawCurrent();
+      }
+    }
+  });
   registerLabMissions('lunar-phases', LUNAR_MISSIONS.length);
   bindSimInteractListeners('lunar-phases');
   drawCurrent();
+  lpBridge.notifyReady(state.activeTab);
   document.fonts?.ready?.then(() => drawCurrent()).catch(() => {});
   window.addEventListener('gg-fonts-ready', () => drawCurrent(), { once: true });
 

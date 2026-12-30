@@ -2041,3 +2041,84 @@ html[data-color-mode="light"]:not(.dark) .lp-adv-badge {
 html[data-color-mode="light"]:not(.dark) .lp-adv-badge::before {
   background: #0369a1 !important;
 }
+
+/* === Round B: Universal Quiz Embed Mode & Copy Link === */
+.gg-embed-open-full {
+  display: none;
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  z-index: 60;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  font-family: 'Sarabun', 'Kanit', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+  color: #f8fafc;
+  background: rgba(10, 18, 32, 0.94);
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
+}
+html[data-color-mode="light"]:not(.dark) .gg-embed-open-full {
+  color: #0f172a;
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(15, 23, 42, 0.24);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
+}
+html.gg-embed-mode .gg-embed-open-full { display: inline-flex !important; }
+html.gg-embed-mode header.app-header,
+html.gg-embed-mode #controlSidebar,
+html.gg-embed-mode .gg-aurora-sidebar,
+html.gg-embed-mode .gg-sidebar-backdrop,
+html.gg-embed-mode #ggLabSwitcherSlot,
+html.gg-embed-mode .gg-mobile-tabbar,
+html.gg-embed-mode [id$="MobileTabs"],
+html.gg-embed-mode [id$="FirstTimeTip"],
+html.gg-embed-mode [id$="FullscreenBtn"],
+html.gg-embed-mode #ggFullscreenBtn,
+html.gg-embed-mode #ggSidebarToggle,
+html.gg-embed-mode #ggSidebarCollapseBtn {
+  display: none !important;
+}
+html.gg-embed-mode body,
+html.gg-embed-mode main,
+html.gg-embed-mode .app-shell {
+  padding-top: 0 !important;
+  height: 100dvh !important;
+  min-height: 100dvh !important;
+  overflow: hidden !important;
+}
+.gg-copy-quiz-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 0.65rem;
+  font-family: 'Sarabun', 'Kanit', sans-serif;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--aurora-accent-text, #f8fafc);
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px solid rgba(148, 163, 184, 0.30);
+  cursor: pointer;
+}
+.gg-copy-quiz-btn:hover {
+  background: rgba(148, 163, 184, 0.22);
+}
+html[data-color-mode="light"]:not(.dark) .gg-copy-quiz-btn {
+  color: var(--aurora-accent-text, #0f172a);
+  background: rgba(15, 23, 42, 0.05);
+  border-color: rgba(15, 23, 42, 0.22);
+}
+html[data-theme="night-vision"] .gg-embed-open-full,
+html[data-theme="night-vision"] .gg-copy-quiz-btn {
+  color: #ff4444 !important;
+  background: #140000 !important;
+  border-color: rgba(255, 0, 0, 0.5) !important;
+}
