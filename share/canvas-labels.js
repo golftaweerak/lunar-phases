@@ -48,10 +48,49 @@ export function measureCleanLabel(ctx, text, opts = {}) {
   };
 }
 
+export function resetCanvasOverlayRects() {
+  if (typeof window !== 'undefined') {
+    window.__ggCanvasOverlayRects = [];
+  }
+}
+
+export function measureStageHudAvoidRects(canvas) {
+  if (typeof document === 'undefined' || !canvas || !canvas.isConnected) return [];
+  const cRect = canvas.getBoundingClientRect();
+  if (cRect.width < 10 || cRect.height < 10) return [];
+  const sels = [
+    '[id$="MechanismBar"]',
+    '[id$="MissionHud"]',
+    '[id$="MiniChartCard"]',
+    '[id$="ControlDock"]',
+    '[id$="QuickWrap"]',
+    '[id$="DayNightBar"]',
+    '.pl-stage-top',
+    '[id$="FirstTimeTip"]'
+  ];
+  const out = [];
+  for (const sel of sels) {
+    const el = document.querySelector(sel);
+    if (!el || el.hidden) continue;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) < 0.05) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 4 || r.height < 4) continue;
+    const x1 = Math.max(0, r.left - cRect.left);
+    const y1 = Math.max(0, r.top - cRect.top);
+    const x2 = Math.min(cRect.width, r.right - cRect.left);
+    const y2 = Math.min(cRect.height, r.bottom - cRect.top);
+    if (x2 > x1 + 2 && y2 > y1 + 2) {
+      out.push({ x: x1 - 4, y: y1 - 4, w: (x2 - x1) + 8, h: (y2 - y1) + 8 });
+    }
+  }
+  return out;
+}
+
 export function labelCollisionGuard(
   labels,
   bounds = null,
-  { minGap = 4, avoidCircles = [], dropSecondaryOnOverlap = true } = {}
+  { minGap = 4, avoidCircles = [], avoidRects = [], dropSecondaryOnOverlap = true } = {}
 ) {
   const items = labels.map((l, idx) => ({ ...l, _idx: idx, _align: l.opts?.align || 'center' }));
   const boxOf = (it) => {
@@ -78,9 +117,34 @@ export function labelCollisionGuard(
 
   items.forEach(clampItem);
 
+  const hitsRect = (it, rect, pad = 2) => {
+    const bx = boxOf(it);
+    const top = it.sy - it.h / 2;
+    const bot = it.sy + it.h / 2;
+    return bx.right > rect.x - pad && bx.left < rect.x + rect.w + pad && bot > rect.y - pad && top < rect.y + rect.h + pad;
+  };
+
   for (let pass = 0; pass < 14; pass += 1) {
     let moved = false;
     for (const it of items) {
+      for (const rect of avoidRects) {
+        if (!rect || rect.w <= 2 || rect.h <= 2) continue;
+        if (hitsRect(it, rect, 2)) {
+          const aboveY = rect.y - it.h / 2 - 4;
+          const belowY = rect.y + rect.h + it.h / 2 + 4;
+          const minY = (bounds?.minY ?? 8) + it.h / 2;
+          const maxY = (bounds?.maxY ?? 9999) - it.h / 2;
+          if (aboveY >= minY && (Math.abs(it.sy - aboveY) <= Math.abs(it.sy - belowY) || belowY > maxY)) {
+            it.sy = aboveY;
+          } else if (belowY <= maxY) {
+            it.sy = belowY;
+          } else {
+            it.sy = aboveY;
+          }
+          clampItem(it);
+          moved = true;
+        }
+      }
       const bx = boxOf(it);
       for (const c of avoidCircles) {
         const dx = Math.abs(bx.cx - c.x);
@@ -128,6 +192,9 @@ export function labelCollisionGuard(
 
   const accepted = [];
   for (const item of items) {
+    if (avoidRects.length > 0 && avoidRects.some((r) => r && r.w > 2 && r.h > 2 && hitsRect(item, r, 0))) {
+      continue;
+    }
     const prio = item.priority ?? item.opts?.priority ?? 1;
     if (dropSecondaryOnOverlap && prio > 1) {
       const bi = boxOf(item);
@@ -223,7 +290,11 @@ export function drawCleanLabel(ctx, text, sx, sy, bounds = null, opts = {}) {
   ctx.restore();
 }
 
-export function flushCleanLabels(ctx, queue, bounds, { isDark = true, minGap = 4, avoidCircles = [], dropSecondary = false, palette = null } = {}) {
+export function flushCleanLabels(ctx, queue, bounds, { isDark = true, minGap = 4, avoidCircles = [], avoidRects = null, avoidDomHud = true, dropSecondary = false, palette = null } = {}) {
+  const domAvoid = (avoidDomHud && typeof window !== 'undefined' && ctx?.canvas?.isConnected)
+    ? measureStageHudAvoidRects(ctx.canvas)
+    : [];
+  const mergedAvoid = [...(Array.isArray(avoidRects) ? avoidRects : []), ...domAvoid];
   const measured = queue.map((item) => ({
     ...item,
     ...measureCleanLabel(ctx, item.text, item.opts)
@@ -231,9 +302,25 @@ export function flushCleanLabels(ctx, queue, bounds, { isDark = true, minGap = 4
   const placed = labelCollisionGuard(measured, bounds, {
     minGap,
     avoidCircles,
+    avoidRects: mergedAvoid,
     dropSecondaryOnOverlap: dropSecondary
   });
+  const canRecord = typeof window !== 'undefined' && ctx?.canvas?.isConnected;
+  if (canRecord && !Array.isArray(window.__ggCanvasOverlayRects)) {
+    window.__ggCanvasOverlayRects = [];
+  }
   for (const item of placed) {
     drawCleanLabel(ctx, item.text, item.sx, item.sy, bounds, { ...item.opts, isDark, palette });
+    if (canRecord) {
+      const align = item.opts?.align || 'center';
+      const x = align === 'left' ? item.sx : (align === 'right' ? item.sx - item.w : item.sx - item.w / 2);
+      window.__ggCanvasOverlayRects.push({
+        kind: 'label',
+        x,
+        y: item.sy - item.h / 2,
+        w: item.w,
+        h: item.h
+      });
+    }
   }
 }
