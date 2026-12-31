@@ -391,27 +391,34 @@ test('index.html enforces astronomy category, hidden nightVisionBtn, and require
   }
 });
 
-test('sw.js sets CACHE_NAME lunar-phases-v49, precaches moon-texture.jpg, tooltip.js & astro-bodies-3d.js, ignores search, and has zero cdn.jsdelivr.net', () => {
+test('sw.js sets CACHE_NAME lunar-phases-v60, wires Engine v4.0 atlas/ribbons/corona, defers planet WebPs, ignores search, and has zero cdn.jsdelivr.net', () => {
   const sw = readText('sw.js');
   const html = readText('index.html');
-  assert.ok(sw.includes("CACHE_NAME = 'lunar-phases-v59'"));
+  assert.ok(sw.includes("CACHE_NAME = 'lunar-phases-v60'"));
   assert.ok(sw.includes('share/tooltip.js'));
-  assert.ok(sw.includes("'./assets/moon-texture.jpg'"));
+  assert.equal(sw.includes('moon-texture.jpg'), false, 'legacy ASU-credit moon-texture.jpg must be removed from sw.js');
+  assert.ok(sw.includes('share/realworld/solar-system-atlas.js'));
+  assert.ok(sw.includes('share/realworld/trajectory-ribbons-3d.js'));
+  assert.ok(sw.includes('share/realworld/luminous-corona-kit.js'));
+  assert.ok(sw.includes('share/realworld/astro-canvas-2d.js'));
   assert.ok(sw.includes('share/realworld/diorama-core.js'));
   assert.ok(sw.includes('share/realworld/astro-bodies-3d.js'));
   assert.ok(sw.includes('share/geo/world-110m.topo.json'));
+  assert.ok(sw.includes('DEFERRED_IMAGE_URLS') && sw.includes('moon_lro.webp') && sw.includes('earth_day.webp') && sw.includes('earth_night.webp'));
+  assert.ok(sw.includes('Response.error()'), 'sw.js must include Response.error() fallback');
   assert.equal(sw.includes('asia-thailand-50m.topo.json'), false, 'lunar-phases must not precache unused asia-thailand-50m.topo.json');
   assert.ok(sw.includes('{ ignoreSearch: true }'));
   assert.equal(sw.includes('cdn.jsdelivr.net'), false, 'sw.js must contain zero cdn.jsdelivr.net references');
   assert.equal(html.includes('cdn.jsdelivr.net'), false, 'index.html must contain zero cdn.jsdelivr.net references');
+  assert.equal(html.includes('moon-texture.jpg'), false, 'legacy ASU-credit moon-texture.jpg preload must be removed from index.html');
 });
 
-test('v20: all relative ES module imports use ?v=23 and sw.js enforces no-cache fetches for code assets', () => {
+test('v60: all relative ES module imports use ?v=60 and sw.js enforces no-cache fetches for code assets', () => {
   const sw = readText('sw.js');
   assert.ok(sw.includes("cache: 'no-cache'"), 'sw.js must fetch code assets with cache: no-cache');
   const html = readText('index.html');
-  assert.ok(html.includes('./styles/main.css?v=59'));
-  assert.ok(html.includes('./js/app.js?v=59'));
+  assert.ok(html.includes('./styles/main.css?v=60'));
+  assert.ok(html.includes('./js/app.js?v=60'));
 
   const moduleFiles = ['js/app.js', 'js/canvas-renderer.js', 'js/projection3d.js', 'js/charts.js', 'js/missions.js'];
   for (const rel of moduleFiles) {
@@ -422,7 +429,7 @@ test('v20: all relative ES module imports use ?v=23 and sw.js enforces no-cache 
       if (m[1].includes('/share/')) {
         assert.ok(m[1].endsWith('?v=13'), `Shared module import "${m[1]}" in ${rel} must use ?v=13`);
       } else {
-        assert.ok(m[1].endsWith('?v=59'), `Unversioned or stale import "${m[1]}" in ${rel}`);
+        assert.ok(m[1].endsWith('?v=60'), `Unversioned or stale import "${m[1]}" in ${rel}`);
       }
     }
   }
@@ -586,8 +593,8 @@ test('v12: renderLunarStage at 360x800 uses Zero Pill-Badges, clean IPST labels,
   assert.equal(renSrc.includes('drawClampedMathPill'), false, 'canvas-renderer.js must not call drawClampedMathPill');
   const html = readText('index.html');
   assert.ok(html.includes('แนวโหนด 5.1° และจุดใกล้–ไกลโลก'));
-  assert.ok(html.includes('./styles/main.css?v=59'));
-  assert.ok(html.includes('./js/app.js?v=59'));
+  assert.ok(html.includes('./styles/main.css?v=60'));
+  assert.ok(html.includes('./js/app.js?v=60'));
 });
 
 test('v11: 440x956 portrait expanded panel keeps all 5 telemetry lines >= 14px inside bottom border & removes ย่อ (M)', () => {
@@ -656,8 +663,8 @@ test('v10: narrow phone (375px) and short landscape default to Compact Moon Pill
 
 test('v10: Planisphere-clean 1-row top bar, slim 42px dock, landscape @media & Zero-Idle-GPU hold', () => {
   const html = readText('index.html');
-  assert.ok(html.includes('./styles/main.css?v=59'));
-  assert.ok(html.includes('./js/app.js?v=59'));
+  assert.ok(html.includes('./styles/main.css?v=60'));
+  assert.ok(html.includes('./js/app.js?v=60'));
   const unifiedMatch = html.match(/<div class="lp-unified-toolbar"[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/);
   assert.ok(unifiedMatch && unifiedMatch[0].includes('id="lpHudPill"'), '#lpHudPill must sit inside .lp-unified-toolbar');
   assert.ok(html.includes('id="lpResetBtn" aria-label="รีเซ็ต"'));
@@ -748,8 +755,8 @@ test('v9: skyLayers 6-switch toolbar, Full Sphere mode, below-horizon dimming, a
   }
   assert.ok(html.includes('class="lp-chart-formula"'));
   assert.ok(html.includes('กราฟดิถี • อุปราคา • น้ำขึ้น-ลง'));
-  assert.ok(html.includes('./styles/main.css?v=59'));
-  assert.ok(html.includes('./js/app.js?v=59'));
+  assert.ok(html.includes('./styles/main.css?v=60'));
+  assert.ok(html.includes('./js/app.js?v=60'));
 
   const renSrc = readText('js/canvas-renderer.js');
   assert.ok(renSrc.includes('computeObserverElongationArc3D'));
@@ -802,8 +809,8 @@ test('v8: CAMERA_PRESETS.horizon uses yawDeg -38 and pitchDeg 24 with SphericalA
   assert.ok(toastMatch && toastMatch[1].includes('top:') && !toastMatch[1].includes('bottom: 84px'));
 
   const html = readText('index.html');
-  assert.ok(html.includes('./styles/main.css?v=59'));
-  assert.ok(html.includes('./js/app.js?v=59'));
+  assert.ok(html.includes('./styles/main.css?v=60'));
+  assert.ok(html.includes('./js/app.js?v=60'));
 });
 
 test('v7: computeTidalEllipsoidAxes yields Prolate Spheroid at Spring/King and Triaxial at Neap', () => {
@@ -868,8 +875,8 @@ test('v7: Classroom split-screen (insetExpanded), trueScale UI, and Chart 2 foot
   const html = readText('index.html');
   assert.ok(html.includes('id="lpTrueScaleChip"'));
   assert.ok(html.includes('id="chkLayerTrueScale"'));
-  assert.ok(html.includes('./styles/main.css?v=59'));
-  assert.ok(html.includes('./js/app.js?v=59'));
+  assert.ok(html.includes('./styles/main.css?v=60'));
+  assert.ok(html.includes('./js/app.js?v=60'));
 
   const approxMeasure = (str, fs) => str.length * fs * 0.52;
   const wide = getNodeChartFooterLayout(480, approxMeasure);
@@ -926,15 +933,29 @@ test('v6: prob-annular simState evaluates to solar-annular at Apogee', () => {
   assert.ok(solved.distanceKm >= 406000, `Expected Apogee distance >= 406000, got ${solved.distanceKm}`);
 });
 
-test('v6: NASA Moon texture exists in assets/, is valid JPEG (15-150 KB), and is precached', () => {
-  const texPath = path.join(ROOT_DIR, 'assets', 'moon-texture.jpg');
-  assert.ok(fs.existsSync(texPath), 'Missing assets/moon-texture.jpg');
-  const buf = fs.readFileSync(texPath);
-  assert.ok(buf.length >= 15 * 1024 && buf.length <= 150 * 1024, `Unexpected moon-texture.jpg size: ${buf.length} bytes`);
-  assert.equal(buf[0], 0xff, 'Invalid JPEG header byte 0');
-  assert.equal(buf[1], 0xd8, 'Invalid JPEG header byte 1');
-  const sw = readText('sw.js');
-  assert.ok(sw.includes('./assets/moon-texture.jpg'));
+test('v60: Engine v4.0 removes legacy ASU moon-texture.jpg and uses orthoDiskToEquirectUv + >=12% chart headroom', async () => {
+  const legacyPath = path.join(ROOT_DIR, 'assets', 'moon-texture.jpg');
+  assert.equal(fs.existsSync(legacyPath), false, 'Legacy ASU-credit assets/moon-texture.jpg must be deleted');
+  const fx = await import('../js/lunar-v4-fx.js');
+  const center = fx.orthoDiskToEquirectUv(0, 0);
+  assert.ok(center && Math.abs(center.u - 0.5) < 1e-9 && Math.abs(center.v - 0.5) < 1e-9);
+  const east = fx.orthoDiskToEquirectUv(1, 0);
+  assert.ok(east && Math.abs(east.u - 0.75) < 1e-6);
+  assert.equal(fx.orthoDiskToEquirectUv(1.1, 0), null, 'Points outside unit disc must return null');
+
+  const charts = await import('../js/charts.js');
+  assert.ok(charts.ILLUM_CHART_Y_MAX >= 112, `Expected >= 12% top headroom on illumination chart, got ${charts.ILLUM_CHART_Y_MAX}`);
+  const lightPal = charts.getChartSeriesPalette(false);
+  const darkPal = charts.getChartSeriesPalette(true);
+  assert.notEqual(lightPal.accent, darkPal.accent, 'Chart accent must adapt for Dark/Light WCAG AA');
+  assert.equal(lightPal.accent, '#0369a1');
+  assert.equal(lightPal.amber, '#b45309');
+  assert.equal(lightPal.rose, '#be123c');
+
+  const crSrc = readText('js/canvas-renderer.js');
+  assert.equal(crSrc.includes('#f0f7ff'), false, 'Light Mode canvas backdrop must not use #f0f7ff grid');
+  assert.ok(crSrc.includes('drawDeepSpaceBackdrop2D'), 'canvas-renderer.js must use drawDeepSpaceBackdrop2D');
+  assert.ok(crSrc.includes('drawTexturedPlanet2D'), 'canvas-renderer.js 2D fallback must use drawTexturedPlanet2D');
 });
 
 test('v6: UI, CSS [hidden], math-render save/restore, and manual orbitShape guards hold', () => {
@@ -954,8 +975,8 @@ test('v6: UI, CSS [hidden], math-render save/restore, and manual orbitShape guar
   assert.ok(html.includes('id="lpTimeModeBtn"'));
   assert.ok(html.includes('id="lpChecklistToggleBtn"'));
   assert.ok(html.includes('กราฟดิถี • อุปราคา • น้ำขึ้น-ลง'));
-  assert.ok(html.includes('./styles/main.css?v=59'));
-  assert.ok(html.includes('./js/app.js?v=59'));
+  assert.ok(html.includes('./styles/main.css?v=60'));
+  assert.ok(html.includes('./js/app.js?v=60'));
 
   assert.equal(getVisualEccentricity(null), 0);
   assert.equal(getVisualEccentricity('custom'), 0);

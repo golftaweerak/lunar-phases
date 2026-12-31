@@ -2120,3 +2120,31 @@ html[data-theme="night-vision"] .gg-copy-quiz-btn {
   background: #140000 !important;
   border-color: rgba(255, 0, 0, 0.5) !important;
 }
+
+/* Wave 1 v60: Light-Mode WCAG AA Sidebar Active Item & Frosted Glass Stage HUD Cards */
+html[data-color-mode="light"]:not(.dark) a.gg-tree-item.gg-nav-active,
+html[data-color-mode="light"]:not(.dark) .gg-tree-item.gg-nav-active {
+  color: #0c4a6e !important;
+  background: rgba(224, 242, 254, 0.94) !important;
+  border-color: rgba(3, 105, 161, 0.36) !important;
+}
+html[data-color-mode="light"]:not(.dark) .lp-stage-top,
+html[data-color-mode="light"]:not(.dark) .lp-dock,
+html[data-color-mode="light"]:not(.dark) .lp-mission-hud,
+html[data-color-mode="light"]:not(.dark) .lp-popover {
+  background: rgba(255, 255, 255, 0.92) !important;
+  color: #0f172a !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+}
+/* Wave 1 v60 final: Force crisp instant opaque Light-Mode sidebar surface & buttons (0ms contrast) */
+html[data-color-mode="light"]:not(.dark) .gg-aurora-surface,
+html[data-color-mode="light"]:not(.dark) #controlPanel .gg-aurora-surface {
+  background: rgba(248, 250, 252, 0.96) !important;
+  color: #0f172a !important;
+  transition: none !important;
+}
+html[data-color-mode="light"]:not(.dark) .gg-icon-btn,
+html[data-color-mode="light"]:not(.dark) .lp-card,
+html[data-color-mode="light"]:not(.dark) .lp-preset-btn {
+  transition: none !important;
+}

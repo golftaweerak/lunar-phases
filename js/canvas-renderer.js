@@ -32,7 +32,7 @@ import {
   computeTidalEllipsoidAxes,
   computeTrueScaleGeometry,
   REAL_ORBIT_E
-} from './lunar-engine.js?v=59';
+} from './lunar-engine.js?v=60';
 import {
   createProjector,
   drawLine3D,
@@ -46,14 +46,35 @@ import {
   measureCleanLabel,
   labelCollisionGuard,
   sampleCircle3D
-} from './projection3d.js?v=59';
-import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=59';
+} from './projection3d.js?v=60';
+import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=60';
 import { getGeoData, bakePhysicalEarthTextures, bakePhysicalEarthTexturesAsync } from '../share/realworld/cartography-engine.js?v=13';
 import { renderLunarOrbit3D, renderLunarCloseUp3D, setAstroHiResCallback } from '../share/realworld/astro-bodies-3d.js?v=13';
+import { getPlanetImage, getPlanetNightImage } from '../share/realworld/solar-system-atlas.js?v=13';
+import { drawDeepSpaceBackdrop2D, drawTexturedPlanet2D, drawSun2D } from '../share/realworld/astro-canvas-2d.js?v=13';
+import {
+  renderLunarOrbitRibbon3D,
+  renderTotalEclipseCorona3D,
+  bakeOrthoNearSideMoonCanvas,
+  buildAtlasEarthTextures
+} from './lunar-v4-fx.js?v=60';
 
 let cachedEarthTex = null;
+let cachedAtlasEarthTex = null;
 let earthHiResScheduled = false;
 function getEarthTexturesFor3D() {
+  const dayImg = getPlanetImage('earth_day', () => {
+    cachedAtlasEarthTex = null;
+    onMoonTexLoadedCb?.();
+  });
+  const nightImg = getPlanetNightImage(() => {
+    cachedAtlasEarthTex = null;
+    onMoonTexLoadedCb?.();
+  });
+  if (dayImg && dayImg.naturalWidth > 0) {
+    cachedAtlasEarthTex = buildAtlasEarthTextures(dayImg, nightImg, cachedEarthTex);
+    if (cachedAtlasEarthTex) return cachedAtlasEarthTex;
+  }
   if (cachedEarthTex) return cachedEarthTex;
   if (!getGeoData().ready) return null;
   try {
@@ -98,9 +119,8 @@ const STARS = (() => {
   return arr;
 })();
 
-// Cached NASA LRO Near-Side Moon photograph (Node-safe lazy preloader)
+// Cached NASA LRO Near-Side orthographic canvas baked from share/assets/planets/moon_lro.webp
 let moonTexImg = null;
-let moonTexReady = false;
 let onMoonTexLoadedCb = null;
 
 export function setMoonTextureLoadCallback(cb) {
@@ -109,18 +129,16 @@ export function setMoonTextureLoadCallback(cb) {
 }
 
 function ensureMoonTexture() {
-  if (moonTexReady && moonTexImg) return moonTexImg;
-  if (!moonTexImg && typeof Image !== 'undefined') {
-    const img = new Image();
-    img.decoding = 'async';
-    img.onload = () => {
-      moonTexReady = true;
-      onMoonTexLoadedCb?.();
-    };
-    img.src = './assets/moon-texture.jpg';
-    moonTexImg = img;
+  if (moonTexImg && moonTexImg.complete && moonTexImg.naturalWidth > 0) return moonTexImg;
+  const equirect = getPlanetImage('moon_lro', () => {
+    moonTexImg = null;
+    onMoonTexLoadedCb?.();
+  });
+  if (equirect && equirect.naturalWidth > 0) {
+    moonTexImg = bakeOrthoNearSideMoonCanvas(equirect, 512);
+    return moonTexImg;
   }
-  return moonTexReady ? moonTexImg : null;
+  return null;
 }
 
 // Natural irregular Maria polygons distributed across the full near-side disc
@@ -187,45 +205,9 @@ export function getLastInsetHitBoxes() {
   return lastInsetHitBoxes;
 }
 
-function paintBackdropContent(ctx, width, height, isDark) {
-  ctx.save();
-  const grad = ctx.createRadialGradient(
-    width * 0.52,
-    height * 0.48,
-    20,
-    width * 0.5,
-    height * 0.5,
-    Math.max(width, height) * 0.72
-  );
-  if (isDark) {
-    grad.addColorStop(0, '#0b1830');
-    grad.addColorStop(0.55, '#060c1a');
-    grad.addColorStop(1, '#020612');
-  } else {
-    grad.addColorStop(0, '#f0f7ff');
-    grad.addColorStop(0.65, '#e0eefc');
-    grad.addColorStop(1, '#cfe1f6');
-  }
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, width, height);
-
-  if (isDark) {
-    for (const st of STARS) {
-      ctx.beginPath();
-      ctx.arc(st.x * width, st.y * height, st.r, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(226, 238, 255, ${st.a})`;
-      ctx.fill();
-    }
-  } else {
-    ctx.fillStyle = 'rgba(2, 132, 199, 0.14)';
-    const step = 36;
-    for (let x = step / 2; x < width; x += step) {
-      for (let y = step / 2; y < height; y += step) {
-        ctx.fillRect(x, y, 1.4, 1.4);
-      }
-    }
-  }
-  ctx.restore();
+function paintBackdropContent(ctx, width, height) {
+  // Always render Deep-Space Observatory backdrop in BOTH Dark & Light modes
+  drawDeepSpaceBackdrop2D(ctx, width, height, { printWhite: false, starCount: 115, nebula: true });
 }
 
 function drawBackdrop(ctx, width, height, isDark, dpr = 1) {
@@ -380,8 +362,11 @@ export function drawMoonDiscPhase(ctx, cx, cy, radius, elongationDeg, {
 } = {}) {
   const psi = wrap360(elongationDeg);
 
-  // WebGL2 3D high-resolution Moon (using REAL NASA LROC WAC photo!) / Blood Moon / Solar Corona close-up
+  // WebGL2 3D high-resolution Moon (using NASA LRO atlas) / Blood Moon / Solar Corona close-up
   if (showTexture && !prefer2D && !_activePrefer2D && radius >= 10) {
+    if (eclipse && eclipse.isSolar && eclipse.kind === 'solar-total') {
+      renderTotalEclipseCorona3D(ctx, cx, cy, radius, { isDark: true, dpr });
+    }
     const texImg3D = ensureMoonTexture();
     const cu = renderLunarCloseUp3D(ctx, cx, cy, radius, psi, {
       rotationRad, surfaceYawRad, eclipse, isDark, dpr, moonPhotoImg: texImg3D
@@ -407,14 +392,15 @@ export function drawMoonDiscPhase(ctx, cx, cy, radius, elongationDeg, {
   if (eclipse && eclipse.isSolar && eclipse.kind !== 'none') {
     const sunR = radius * 0.85;
     if (eclipse.kind === 'solar-total') {
-      const corona = ctx.createRadialGradient(0, 0, sunR * 0.9, 0, 0, radius * 1.38);
+      drawSun2D(ctx, 0, 0, sunR * 1.04, { printWhite: false });
+      const corona = ctx.createRadialGradient(0, 0, sunR * 0.9, 0, 0, radius * 1.46);
       corona.addColorStop(0, 'rgba(255, 244, 214, 0.95)');
-      corona.addColorStop(0.3, 'rgba(251, 191, 36, 0.42)');
-      corona.addColorStop(0.65, 'rgba(125, 211, 252, 0.14)');
+      corona.addColorStop(0.28, 'rgba(251, 191, 36, 0.42)');
+      corona.addColorStop(0.62, 'rgba(125, 211, 252, 0.16)');
       corona.addColorStop(1, 'rgba(2, 6, 23, 0)');
       ctx.fillStyle = corona;
       ctx.beginPath();
-      ctx.arc(0, 0, radius * 1.38, 0, Math.PI * 2);
+      ctx.arc(0, 0, radius * 1.46, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.beginPath();
@@ -1237,56 +1223,25 @@ function drawEarthAndObserver(ctx, proj, earthR, solved, showHorizonDisc, pitchD
 
   if (obsOnBack) drawObserver(true);
 
-  // Exact 50:50 Day/Night Earth sphere
-  const earthScreen = drawHalfLitSphere3D(ctx, proj, { x: 0, y: 0, z: 0 }, earthR, {
-    darkFill: '#081224',
-    litColorA: '#38bdf8',
-    litColorB: '#0284c7',
-    rimColor: isDark ? 'rgba(125, 211, 252, 0.62)' : 'rgba(2, 132, 199, 0.62)',
-    rimWidth: isTrueScale ? 0.9 : 1.4,
-    isEarth: !isTrueScale,
-    minScreenRadius: isTrueScale ? 2.5 : 8
+  // Exact 50:50 textured Day/Night Earth sphere via Engine v4.0 astro-canvas-2d
+  const pe = proj.project(0, 0, 0);
+  const erPx = Math.max(isTrueScale ? 2.5 : 8, earthR * pe.k * (proj.scale ?? 1));
+  const tOrigE = proj.transform(0, 0, 0);
+  const tSunE = proj.transform(1, 0, 0);
+  const sunAngE = Math.atan2(-(tSunE.y - tOrigE.y), tSunE.x - tOrigE.x);
+  const spinRadE = d2r((solved.localTimeHours - 12) * 15);
+  drawTexturedPlanet2D(ctx, {
+    bodyId: 'earth',
+    x: pe.sx,
+    y: pe.sy,
+    r: erPx,
+    sunAngleRad: sunAngE,
+    spinRad: spinRadE,
+    showNightLights: !isTrueScale,
+    printWhite: false,
+    onReady: onMoonTexLoadedCb
   });
-
-  // True 3D spherical continents & night-side city lights (ZERO flipping, ZERO day-side city bleed!)
-  const spinDeg = (solved.localTimeHours - 12) * 15;
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(earthScreen.sx, earthScreen.sy, earthScreen.r - 0.5, 0, Math.PI * 2);
-  ctx.clip();
-
-  for (const sp of EARTH_CONTINENT_SPOTS_3D) {
-    const latR = d2r(sp.lat);
-    const lonR = d2r(sp.lon + spinDeg);
-    const wx = earthR * Math.cos(latR) * Math.cos(lonR);
-    const wy = earthR * Math.sin(latR);
-    const wz = -earthR * Math.cos(latR) * Math.sin(lonR);
-    const tPt = proj.transform(wx, wy, wz);
-    if (tPt.z <= earthDepth) continue;
-    const pp = proj.project(wx, wy, wz);
-    const spotR = Math.max(2.2, earthScreen.r * sp.r);
-    ctx.beginPath();
-    ctx.arc(pp.sx, pp.sy, spotR, 0, Math.PI * 2);
-    ctx.fillStyle = wx > 0 ? 'rgba(16, 185, 129, 0.42)' : 'rgba(16, 185, 129, 0.12)';
-    ctx.fill();
-  }
-
-  for (const ct of EARTH_CITIES_3D) {
-    const latR = d2r(ct.lat);
-    const lonR = d2r(ct.lon + spinDeg);
-    const wx = earthR * Math.cos(latR) * Math.cos(lonR);
-    const wy = earthR * Math.sin(latR);
-    const wz = -earthR * Math.cos(latR) * Math.sin(lonR);
-    if (wx >= -earthR * 0.08) continue; // Strictly dark night hemisphere ONLY
-    const tPt = proj.transform(wx, wy, wz);
-    if (tPt.z <= earthDepth) continue; // Strictly front-facing hemisphere ONLY
-    const pp = proj.project(wx, wy, wz);
-    ctx.beginPath();
-    ctx.arc(pp.sx, pp.sy, Math.max(1.0, ct.r * (earthScreen.r / 30)), 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(253, 224, 71, 0.85)';
-    ctx.fill();
-  }
-  ctx.restore();
+  const earthScreen = { sx: pe.sx, sy: pe.sy, r: erPx, depth: pe.depth };
 
   if (!obsOnBack) drawObserver(false);
 
@@ -1298,17 +1253,38 @@ function drawMoonInOrbit(ctx, proj, moonPos, moonR, solved, showTidalFlag, isDar
     ? (solved.eclipse.isLunar ? '#fb923c' : '#fde047')
     : (isDark ? 'rgba(226, 232, 240, 0.62)' : 'rgba(15, 23, 42, 0.5)');
 
-  // Exact 50:50 sunlit (+X) / night (-X) Moon sphere
-  const moonScreen = drawHalfLitSphere3D(ctx, proj, moonPos, moonR, {
-    darkFill: '#0b1220',
-    litColorA: '#f8fafc',
-    litColorB: '#cbd5e1',
-    rimColor: borderCol,
-    rimWidth: solved.eclipse.isEclipse ? 2.2 : (isTrueScale ? 0.8 : 1.25),
-    isEarth: false,
-    eclipseKind: solved.eclipse.kind,
-    minScreenRadius: isTrueScale ? 1.5 : 8
+  // Exact textured sunlit (+X) / night (-X) Moon sphere via Engine v4.0 astro-canvas-2d
+  const pm = proj.project(moonPos.x, moonPos.y, moonPos.z);
+  const mrPx = Math.max(isTrueScale ? 1.5 : 8, moonR * pm.k * (proj.scale ?? 1));
+  const tOrigM = proj.transform(0, 0, 0);
+  const tSunM = proj.transform(1, 0, 0);
+  const sunAngM = Math.atan2(-(tSunM.y - tOrigM.y), tSunM.x - tOrigM.x);
+  drawTexturedPlanet2D(ctx, {
+    bodyId: 'moon',
+    x: pm.sx,
+    y: pm.sy,
+    r: mrPx,
+    sunAngleRad: sunAngM,
+    spinRad: d2r(solved.elongationDeg),
+    printWhite: false,
+    onReady: onMoonTexLoadedCb
   });
+  if (solved.eclipse.isLunar) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(pm.sx, pm.sy, mrPx, 0, Math.PI * 2);
+    ctx.fillStyle = solved.eclipse.kind === 'lunar-total' ? 'rgba(154, 52, 18, 0.56)' : 'rgba(124, 45, 18, 0.34)';
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(pm.sx, pm.sy, mrPx, 0, Math.PI * 2);
+  ctx.strokeStyle = borderCol;
+  ctx.lineWidth = solved.eclipse.isEclipse ? 2.2 : (isTrueScale ? 0.8 : 1.2);
+  ctx.stroke();
+  ctx.restore();
+  const moonScreen = { sx: pm.sx, sy: pm.sy, r: mrPx, depth: pm.depth };
 
   // Tidal Locking Flag: exact vector dead-center toward Earth when locked!
   if (showTidalFlag && !isTrueScale) {
@@ -2417,6 +2393,22 @@ function renderOrbitScene(ctx, width, height, state, solved, camera, layoutOpts,
   let webglUsed = false;
 
   if (canTry3D) {
+    if (!isTrueScale) {
+      const ribbonPts = sampleHalfOrbit(0, 360, 96);
+      renderLunarOrbitRibbon3D(ctx, { x: 0, y: 0, w: width, h: height }, ribbonPts, {
+        yawDeg: camera.yawDeg,
+        pitchDeg: camera.pitchDeg,
+        focal: 1000,
+        zoom,
+        cx,
+        cy,
+        dpr: layoutOpts.dpr || 1,
+        width: 3.6,
+        color: state.layers.nodePlane ? 0xc4b5fd : 0x38bdf8,
+        tailColor: state.layers.nodePlane ? 0x6366f1 : 0x0ea5e9,
+        opacity: 0.42
+      });
+    }
     const earthConeRes = computeEarthUmbraVisualLength(orbitR, earthR);
     const moonConeRes = computeMoonShadowConeAtPhase(solved.distanceKm, solved.elongationDeg, orbitR, earthR);
     const tidalAxes3D = (state.layers.tidalBulge && !isTrueScale)
@@ -2670,11 +2662,12 @@ function renderOrbitScene(ctx, width, height, state, solved, camera, layoutOpts,
   }
 
   // 8. Moon Phase Inset or Classroom 50:50 Expanded Panel
+  const uiDark = layoutOpts.uiIsDark !== undefined ? Boolean(layoutOpts.uiIsDark) : isDark;
   const insetState = { insetCollapsed: state.insetCollapsed, insetCorner: state.insetCorner };
   if (state.insetExpanded && expandedRect) {
-    drawMoonExpandedPanel(ctx, expandedRect, solved, isDark, false);
+    drawMoonExpandedPanel(ctx, expandedRect, solved, uiDark, false);
   } else {
-    drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, false, insetState);
+    drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, uiDark, false, insetState);
   }
 }
 
@@ -3247,11 +3240,12 @@ function renderHorizonDome(ctx, width, height, state, solved, camera, layoutOpts
   }
 
   // PiP Inset or Classroom 50:50 Expanded Panel in Zenith-Up mode
+  const uiDark = layoutOpts.uiIsDark !== undefined ? Boolean(layoutOpts.uiIsDark) : isDark;
   const insetState = { insetCollapsed: state.insetCollapsed, insetCorner: state.insetCorner };
   if (state.insetExpanded && expandedRect) {
-    drawMoonExpandedPanel(ctx, expandedRect, solved, isDark, true);
+    drawMoonExpandedPanel(ctx, expandedRect, solved, uiDark, true);
   } else {
-    drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, isDark, true, insetState);
+    drawMoonInsetPiP(ctx, width, height, solved, layoutOpts, uiDark, true, insetState);
   }
 }
 
@@ -3271,9 +3265,11 @@ export function renderLunarStage(ctx, width, height, state, solved, camera, layo
 let _activePrefer2D = false;
 
 function renderLunarStageInner(ctx, width, height, state, solved, camera, layoutOpts = {}) {
-  const isDark = layoutOpts.isDark !== false;
+  const uiIsDark = layoutOpts.isDark !== false;
+  const stageIsDark = true; // Deep-Space Observatory backdrop in BOTH Dark & Light UI modes
+  const stageLayoutOpts = { ...layoutOpts, uiIsDark };
   const dpr = layoutOpts.dpr || 1;
-  drawBackdrop(ctx, width, height, isDark, dpr);
+  drawBackdrop(ctx, width, height, stageIsDark, dpr);
 
   const leftOff = layoutOpts.leftOffset || 0;
   const topSafe = layoutOpts.topSafe || 88;
@@ -3296,8 +3292,8 @@ function renderLunarStageInner(ctx, width, height, state, solved, camera, layout
   }
 
   if (camera.preset === 'horizon') {
-    renderHorizonDome(ctx, width, height, state, solved, camera, layoutOpts, isDark, stageRect, expandedRect);
+    renderHorizonDome(ctx, width, height, state, solved, camera, stageLayoutOpts, stageIsDark, stageRect, expandedRect);
   } else {
-    renderOrbitScene(ctx, width, height, state, solved, camera, layoutOpts, isDark, stageRect, expandedRect);
+    renderOrbitScene(ctx, width, height, state, solved, camera, stageLayoutOpts, stageIsDark, stageRect, expandedRect);
   }
 }

@@ -4,8 +4,60 @@
  * Chart 2: Ecliptic Latitude beta (deg) vs Lunar Age & Eclipse Seasons
  */
 
-import { SYNODIC_MONTH_DAYS, LUNAR_DAY_HOURS, clamp } from './lunar-engine.js?v=59';
-import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=59';
+import { SYNODIC_MONTH_DAYS, LUNAR_DAY_HOURS, clamp } from './lunar-engine.js?v=60';
+import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=60';
+
+export const ILLUM_CHART_Y_MAX = 114; // >= 12% top headroom above 100%
+
+export function getChartSeriesPalette(isDark) {
+  return {
+    isDark,
+    grid: isDark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(15, 23, 42, 0.10)',
+    axis: isDark ? 'rgba(148, 163, 184, 0.42)' : 'rgba(15, 23, 42, 0.34)',
+    text: isDark ? '#e2e8f0' : '#0f172a',
+    muted: isDark ? '#94a3b8' : '#475569',
+    accent: isDark ? '#38bdf8' : '#0369a1',
+    amber: isDark ? '#fbbf24' : '#b45309',
+    rose: isDark ? '#fb7185' : '#be123c',
+    violet: isDark ? '#c084fc' : '#6d28d9',
+    emerald: isDark ? '#34d399' : '#047857',
+    cyan: isDark ? '#22d3ee' : '#0e7490'
+  };
+}
+
+function drawColorLegend(ctx, items, cx, y) {
+  if (!items || !items.length) return;
+  ctx.save();
+  ctx.font = '600 9.5px Sarabun, sans-serif';
+  ctx.textBaseline = 'middle';
+  const gap = 12;
+  const widths = items.map((it) => 12 + ctx.measureText(it.label).width);
+  const totalW = widths.reduce((a, b) => a + b, 0) + gap * (items.length - 1);
+  let x = cx - totalW * 0.5;
+  items.forEach((it, idx) => {
+    if (it.kind === 'dot') {
+      ctx.beginPath();
+      ctx.arc(x + 4, y, 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = it.color;
+      ctx.fill();
+    } else {
+      ctx.save();
+      if (it.dash) ctx.setLineDash(it.dash);
+      ctx.strokeStyle = it.color;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 9, y);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.fillStyle = it.color;
+    ctx.textAlign = 'left';
+    ctx.fillText(it.label, x + 12, y);
+    x += widths[idx] + gap;
+  });
+  ctx.restore();
+}
 
 function prepCanvas(canvas) {
   if (!canvas) return null;
@@ -26,18 +78,7 @@ function prepCanvas(canvas) {
 function getPalette() {
   const isDark = document.documentElement.classList.contains('dark')
     || document.documentElement.getAttribute('data-color-mode') === 'dark';
-  return {
-    isDark,
-    grid: isDark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(15, 23, 42, 0.10)',
-    axis: isDark ? 'rgba(148, 163, 184, 0.42)' : 'rgba(15, 23, 42, 0.32)',
-    text: isDark ? '#cbd5e1' : '#334155',
-    muted: isDark ? '#94a3b8' : '#64748b',
-    accent: isDark ? '#38bdf8' : '#0284c7',
-    amber: isDark ? '#fbbf24' : '#d97706',
-    rose: isDark ? '#fb7185' : '#e11d48',
-    violet: isDark ? '#c084fc' : '#7c3aed',
-    emerald: isDark ? '#34d399' : '#059669'
-  };
+  return getChartSeriesPalette(isDark);
 }
 
 export function renderIlluminationChart(canvas, state, solved, curve) {
@@ -48,13 +89,13 @@ export function renderIlluminationChart(canvas, state, solved, curve) {
 
   const padL = 46;
   const padR = 18;
-  const padT = 22;
+  const padT = 42;
   const padB = 38;
   const pw = w - padL - padR;
   const ph = h - padT - padB;
 
   const xOf = (age) => padL + (age / SYNODIC_MONTH_DAYS) * pw;
-  const yOf = (pct) => padT + ph - (clamp(pct, 0, 100) / 100) * ph;
+  const yOf = (pct) => padT + ph - (clamp(pct, 0, ILLUM_CHART_Y_MAX) / ILLUM_CHART_Y_MAX) * ph;
 
   // Grid & Y labels
   ctx.font = '600 10.5px Sarabun, sans-serif';
@@ -164,15 +205,21 @@ export function renderIlluminationChart(canvas, state, solved, curve) {
   ctx.stroke();
 
   // Axis & live math labels
+  ctx.textBaseline = 'middle';
   drawMathTokens(
     ctx,
     tokenizeCanvasMath(`k = ${(solved.phase.illumination * 100).toFixed(1)}%  |  อายุจันทร์ ${solved.phase.ageDays.toFixed(2)} วัน`),
     padL + pw / 2,
-    padT - 10,
+    11,
     pal.text,
     10.5,
     '600'
   );
+  drawColorLegend(ctx, [
+    { label: 'สัดส่วนสว่าง k (%)', color: pal.accent },
+    { label: 'สุริยุปราคา / ปัจจุบัน', color: pal.amber, kind: 'dot' },
+    { label: 'จันทรุปราคา', color: pal.rose, kind: 'dot' }
+  ], padL + pw / 2, 27);
   ctx.fillStyle = pal.muted;
   ctx.textAlign = 'center';
   ctx.font = '600 10px Sarabun, sans-serif';
@@ -187,11 +234,11 @@ export function renderNodeLatitudeChart(canvas, state, solved, curve) {
 
   const padL = 46;
   const padR = 18;
-  const padT = 22;
+  const padT = 42;
   const padB = 38;
   const pw = w - padL - padR;
   const ph = h - padT - padB;
-  const maxBeta = 6;
+  const maxBeta = 6.8;
 
   const xOf = (age) => padL + (age / SYNODIC_MONTH_DAYS) * pw;
   const yOf = (beta) => padT + ph / 2 - (clamp(beta, -maxBeta, maxBeta) / maxBeta) * (ph / 2);
@@ -280,15 +327,21 @@ export function renderNodeLatitudeChart(canvas, state, solved, curve) {
   ctx.lineTo(w - padR, h - padB);
   ctx.stroke();
 
+  ctx.textBaseline = 'middle';
   drawMathTokens(
     ctx,
     tokenizeCanvasMath(`β = ${solved.eclipse.eclipticLatDeg >= 0 ? '+' : ''}${solved.eclipse.eclipticLatDeg.toFixed(2)}°  |  Ω = ${solved.nodeAngleDeg.toFixed(0)}°`),
     padL + pw / 2,
-    padT - 10,
+    11,
     pal.text,
     10.5,
     '600'
   );
+  drawColorLegend(ctx, [
+    { label: 'ละติจูดสุริยวิถี β', color: pal.violet },
+    { label: 'สุริยุปราคา ±1.48°', color: pal.amber, dash: [4, 2] },
+    { label: 'จันทรุปราคา ±0.99°', color: pal.rose, dash: [4, 2] }
+  ], padL + pw / 2, 27);
   const measureLine = (str, fs) => {
     ctx.font = `600 ${fs}px Sarabun, sans-serif`;
     return ctx.measureText(str).width;
@@ -338,7 +391,7 @@ export function renderTideChart(canvas, state, solved, dailyCurve) {
 
   const padL = 46;
   const padR = 18;
-  const padT = 22;
+  const padT = 42;
   const footerFull = 'เวลาท้องถิ่นใน 1 วันจันทรคติ (24 ชม. 50 นาที — เส้นประเหลือง: น้ำเกิด, เส้นประเทา: น้ำตาย)';
   ctx.font = '600 10px Sarabun, sans-serif';
   const wrapFooter = ctx.measureText(footerFull).width > w - 16;
@@ -422,7 +475,7 @@ export function renderTideChart(canvas, state, solved, dailyCurve) {
       if (idx === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     });
-    ctx.strokeStyle = pal.isDark ? '#22d3ee' : '#0891b2';
+    ctx.strokeStyle = pal.cyan;
     ctx.lineWidth = 2.4;
     ctx.stroke();
   }
@@ -460,12 +513,19 @@ export function renderTideChart(canvas, state, solved, dailyCurve) {
   const hSign = solved.tides.observerHeightMeters >= 0 ? '+' : '';
   ctx.fillStyle = pal.text;
   ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
   ctx.font = '600 10.5px Sarabun, sans-serif';
   ctx.fillText(
     `${solved.tides.tideTypeTh}  •  ${solved.tides.statusTh} (${hSign}${solved.tides.observerHeightMeters.toFixed(2)} m)`,
     padL + pw / 2,
-    padT - 10
+    11
   );
+  drawColorLegend(ctx, [
+    { label: 'ระดับน้ำ', color: pal.cyan },
+    { label: 'น้ำเกิด', color: pal.amber, dash: [4, 3] },
+    { label: 'น้ำตาย', color: pal.muted, dash: [4, 3] },
+    { label: 'ปัจจุบัน', color: pal.emerald, kind: 'dot' }
+  ], padL + pw / 2, 27);
   ctx.fillStyle = pal.muted;
   ctx.textBaseline = 'bottom';
   if (!wrapFooter) {

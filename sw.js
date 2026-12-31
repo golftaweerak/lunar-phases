@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'lunar-phases-';
-const CACHE_NAME = 'lunar-phases-v59';
+const CACHE_NAME = 'lunar-phases-v60';
 
 const PRECACHE_URLS = [
   './',
@@ -7,6 +7,7 @@ const PRECACHE_URLS = [
   './manifest.webmanifest',
   './styles/main.css',
   './js/lunar-engine.js',
+  './js/lunar-v4-fx.js',
   './js/math-render.js',
   './js/projection3d.js',
   './js/canvas-renderer.js',
@@ -14,10 +15,13 @@ const PRECACHE_URLS = [
   './js/missions.js',
   './js/app.js',
   './assets/icon.svg',
-  './assets/moon-texture.jpg',
   './share/aurora-shell.css',
   './share/aurora-sidebar.js',
   './share/realworld/physics-solvers.js',
+  './share/realworld/solar-system-atlas.js',
+  './share/realworld/trajectory-ribbons-3d.js',
+  './share/realworld/luminous-corona-kit.js',
+  './share/realworld/astro-canvas-2d.js',
   './share/sim-bridge.js',
   './share/sims-catalog.js',
   './share/tooltip.js',
@@ -46,6 +50,13 @@ const PRECACHE_URLS = [
   './share/fonts/sarabun-600-latin.woff2',
   './share/fonts/sarabun-700-thai.woff2',
   './share/fonts/sarabun-700-latin.woff2',
+];
+
+// Non-blocking deferred warm-cache for NASA/USGS planet maps (keeps OfflineFirstLoad < 2000ms)
+const DEFERRED_IMAGE_URLS = [
+  './share/assets/planets/earth_day.webp',
+  './share/assets/planets/earth_night.webp',
+  './share/assets/planets/moon_lro.webp',
 ];
 
 function isCodeAsset(pathname) {
@@ -84,6 +95,19 @@ self.addEventListener('activate', (event) => {
           .map((oldKey) => caches.delete(oldKey))
       )
     ).then(() => self.clients.claim())
+      .then(() => {
+        setTimeout(() => {
+          caches.open(CACHE_NAME).then((cache) => {
+            Promise.allSettled(
+              DEFERRED_IMAGE_URLS.map((u) =>
+                cache.match(u, { ignoreSearch: true }).then((hit) =>
+                  hit ? null : fetch(u).then((res) => (isCacheable(res) ? cache.put(u, res) : null)).catch(() => null)
+                )
+              )
+            );
+          }).catch(() => {});
+        }, 3500);
+      })
   );
 });
 
@@ -128,7 +152,7 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => matchCurrentCache(req, { ignoreSearch: true }))
+        .catch(() => matchCurrentCache(req, { ignoreSearch: true }).then((c) => c || Response.error()))
     );
     return;
   }
@@ -144,7 +168,7 @@ self.addEventListener('fetch', (event) => {
           );
         }
         return res;
-      });
+      }).catch(() => Response.error());
     })
   );
 });
