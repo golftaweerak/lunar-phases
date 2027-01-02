@@ -242,6 +242,22 @@ export const SIM_CATALOG = [
       '<svg class="gg-svg-icon gg-anim-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.2" fill="currentColor"></circle><path d="M12 12c2.8-1 4.8-3.2 5.4-6.4"></path><path d="M12 12c-2.8 1-4.8 3.2-5.4 6.4"></path><path d="M12 12c1 2.8 3.2 4.8 6.4 5.4"></path><path d="M12 12c-1-2.8-3.2-4.8-6.4-5.4"></path></svg>'
   },
   {
+    id: 'exoplanets',
+    slug: 'exoplanets',
+    category: 'astronomy',
+    titleTh: 'ดาวเคราะห์นอกระบบสุริยะ การค้นพบ และเขตเอื้อชีวิต',
+    shortTitleTh: 'ดาวเคราะห์นอกระบบ',
+    titleEn: 'Exoplanets, Detection & Habitable Zone',
+    descriptionTh: 'จำลองการผ่านหน้า การมืดขอบดาว นักสืบ TTV และกราฟ O−C ความเร็วแนวเล็งดอปเพลอร์ เขตเอื้อชีวิตหลายสเปกตรัม M/K/G/F โครงสร้างภายในดาวผ่าซีก และโคโรนากราฟถ่ายภาพโดยตรง',
+    topics: ['ผ่านหน้า & TTV O−C', 'ดอปเพลอร์ & จุดศูนย์กลางมวล', 'เขตเอื้อชีวิต M/K/G/F', 'มวล–รัศมี & โคโรนากราฟ'],
+    hubPath: 'astronomy/exoplanets/',
+    standaloneUrl: 'https://golftaweerak.github.io/exoplanets/',
+    standaloneFolder: 'exoplanets',
+    status: 'live',
+    iconSvg:
+      '<svg class="gg-svg-icon gg-anim-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><ellipse cx="12" cy="12" rx="10" ry="3.8" transform="rotate(-16 12 12)"></ellipse><circle cx="15.5" cy="10.5" r="1.9" fill="currentColor"></circle></svg>'
+  },
+  {
     id: 'plate-tectonics',
     slug: 'plate-tectonics',
     category: 'geology',
