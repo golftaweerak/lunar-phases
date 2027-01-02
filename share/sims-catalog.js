@@ -47,7 +47,7 @@ export const SIM_CATEGORIES = [
     theme: 'sunset',
     accentLight: '#ea580c',
     accentDark: '#fdba74',
-    scopeTh: 'แผ่นธรณีภาค รอยเลื่อน คลื่นไหวสะเทือน แร่และหิน ลำดับชั้นหินและธรณีกาล กระบวนการผิวดิน น้ำบาดาล และธรณีพิบัติภัย',
+    scopeTh: 'แผ่นธรณีภาค รอยเลื่อน คลื่นไหวสะเทือน แร่และหิน ลำดับชั้นหินและธรณีกาล กระบวนการผิวดิน น้ำบาดาล แผนที่ภูมิประเทศ แผนที่ธรณีวิทยา ปิโตรเลียม ถ่านหิน และทรัพยากรธรณี',
     iconSvg:
       '<svg class="gg-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 7-13 4 7 3-4 4 10Z"></path><path d="M7.8 11.2 10 13l2.2-1.8"></path></svg>'
   },
@@ -304,6 +304,22 @@ export const SIM_CATALOG = [
     status: 'live',
     iconSvg:
       '<svg class="gg-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 16c2.5-2 5-2 7.5 0s5 2 7.5 0 3.5-1.5 5 0"></path><path d="M2 20c2.5-2 5-2 7.5 0s5 2 7.5 0 3.5-1.5 5 0"></path><path d="M4 11l5-6 4 4 3-3 4 5"></path></svg>'
+  },
+  {
+    id: 'topographic-geologic-maps',
+    slug: 'topographic-geologic-maps',
+    category: 'geology',
+    titleTh: 'แผนที่ภูมิประเทศ แผนที่ธรณีวิทยา และทรัพยากรธรณี',
+    shortTitleTh: 'แผนที่และทรัพยากรธรณี',
+    titleEn: 'Topographic Maps, Geologic Maps & Geo-Resources Lab',
+    descriptionTh: 'จำลองเส้นชั้นความสูงและภาพตัดขวาง A–B แนวระดับและมุมเทปรากฏ กฎตัว V กับชั้นหินคดโค้ง โครงสร้างกักเก็บปิโตรเลียม 4 รูปแบบ บันทึกหลุมเจาะรังสีแกมมาและความต้านทานไฟฟ้า การเกิดถ่านหิน 5 ระดับ และแหล่งแร่กับพลังงานความร้อนใต้พิภพ',
+    topics: ['เส้นชั้นความสูง & ภาพตัด A–B', 'Strike & Dip & กฎตัว V', 'แหล่งปิโตรเลียม & Well Log', 'ถ่านหิน & ทรัพยากรธรณี'],
+    hubPath: 'geology/topographic-geologic-maps/',
+    standaloneUrl: 'https://golftaweerak.github.io/topographic-geologic-maps/',
+    standaloneFolder: 'topographic-geologic-maps',
+    status: 'live',
+    iconSvg:
+      '<svg class="gg-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon><path d="M9 3v15"></path><path d="M15 6v15"></path></svg>'
   },
   {
     id: 'atmospheric-circulation',
