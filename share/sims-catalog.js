@@ -258,6 +258,22 @@ export const SIM_CATALOG = [
       '<svg class="gg-svg-icon gg-anim-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><ellipse cx="12" cy="12" rx="10" ry="3.8" transform="rotate(-16 12 12)"></ellipse><circle cx="15.5" cy="10.5" r="1.9" fill="currentColor"></circle></svg>'
   },
   {
+    id: 'gravitational-lensing-blackholes',
+    slug: 'gravitational-lensing-blackholes',
+    category: 'astronomy',
+    titleTh: 'เลนส์ความโน้มถ่วง หลุมดำ และดาวเคราะห์พเนจร',
+    shortTitleTh: 'เลนส์ความโน้มถ่วง & หลุมดำ',
+    titleEn: 'Gravitational Lensing, Black Holes & Rogue Planets',
+    descriptionTh: 'จำลองหลุมดำเคอร์และจานพอกพูนมวล การยืดเวลาและแรงไทดัล วงแหวนไอน์สไตน์ เลนส์กระจุกกาแล็กซีและสสารมืด ไมโครเลนส์คอสติก ดาวเคราะห์พเนจรและนักสืบ O−C คลื่นความโน้มถ่วงหลุมดำคู่ และสถานีเลเซอร์ LIGO',
+    topics: ['หลุมดำเคอร์ & ดอปเพลอร์', 'วงแหวนไอน์สไตน์ & สสารมืด', 'ไมโครเลนส์ & ดาวพเนจร O−C', 'คลื่นความโน้มถ่วง & LIGO'],
+    hubPath: 'astronomy/gravitational-lensing-blackholes/',
+    standaloneUrl: 'https://golftaweerak.github.io/gravitational-lensing-blackholes/',
+    standaloneFolder: 'gravitational-lensing-blackholes',
+    status: 'live',
+    iconSvg:
+      '<svg class="gg-svg-icon gg-anim-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"></circle><path d="M2.5 12c2.5-1.2 6-1.8 9.5-1.8s7 .6 9.5 1.8"></path><path d="M6.8 8.8A6.2 6.2 0 0 1 17.2 8.8"></path><path d="M7.6 15.6a5.4 5.4 0 0 0 8.8 0"></path></svg>'
+  },
+  {
     id: 'plate-tectonics',
     slug: 'plate-tectonics',
     category: 'geology',

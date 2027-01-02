@@ -24,6 +24,7 @@ export const CANONICAL_LAB_KEYS = Object.freeze([
   'celestial-mechanics',
   'galaxies-cosmology',
   'exoplanets',
+  'gravitational-lensing-blackholes',
   'plate-tectonics',
   'rocks-and-minerals',
   'stratigraphy-geologic-time',
@@ -37,7 +38,11 @@ export const CANONICAL_LAB_KEYS = Object.freeze([
 
 const LAB_KEY_ALIASES = Object.freeze({
   spherical: 'spherical-astronomy',
-  stellar: 'stellar-properties'
+  stellar: 'stellar-properties',
+  glb: 'gravitational-lensing-blackholes',
+  blackholes: 'gravitational-lensing-blackholes',
+  gravitational_lensing_blackholes: 'gravitational-lensing-blackholes',
+  lensing: 'gravitational-lensing-blackholes'
 });
 
 const CANONICAL_KEY_SET = new Set(CANONICAL_LAB_KEYS);
