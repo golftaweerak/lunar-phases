@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'lunar-phases-';
-const CACHE_NAME = 'lunar-phases-v61';
+const CACHE_NAME = 'lunar-phases-v62';
 
 const PRECACHE_URLS = [
   './',
