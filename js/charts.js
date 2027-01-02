@@ -4,8 +4,8 @@
  * Chart 2: Ecliptic Latitude beta (deg) vs Lunar Age & Eclipse Seasons
  */
 
-import { SYNODIC_MONTH_DAYS, LUNAR_DAY_HOURS, clamp } from './lunar-engine.js?v=63';
-import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=63';
+import { SYNODIC_MONTH_DAYS, LUNAR_DAY_HOURS, clamp } from './lunar-engine.js?v=64';
+import { tokenizeCanvasMath, drawMathTokens } from './math-render.js?v=64';
 
 export const ILLUM_CHART_Y_MAX = 114; // >= 12% top headroom above 100%
 
